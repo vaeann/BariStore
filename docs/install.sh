@@ -1,6 +1,6 @@
 #!/bin/sh
-# BariStore for a-Shell and a-Shell mini (the website's install line, https://barismd.github.io/BariStore/):
-#   curl -fsSL https://barismd.github.io/BariStore/install.sh | sh
+# BariStore for a-Shell and a-Shell mini (the website's install line, https://vaeann.github.io/BariStore/):
+#   curl -fsSL https://vaeann.github.io/BariStore/install.sh | sh
 # Puts BariStore in Documents/.baristore/app and the `baristore` command in
 # Documents/bin (a-Shell looks for commands there). Run it again to install
 # the newest build; `baristore update` does the same from BariStore.
@@ -19,38 +19,38 @@
 # TERM_PROGRAM, as BariStore reads it (baristore/ashell.py); a-Shell mini too.
 
 if [ "$TERM_PROGRAM" != "a-Shell" ]; then
-  echo "BariStore now runs in a-Shell or a-Shell mini (free on the App Store)."
-  echo "Open one of them and run this line there:"
-  echo "  curl -fsSL https://barismd.github.io/BariStore/install.sh | sh"
-  echo "BariStore already on Open Minis or rootshell? It keeps working and updating."
-  echo "Its Options > Switch to a-Shell takes everything along: no setup again."
+  echo "BariStore 现在跑在 a-Shell 或 a-Shell mini 里（App Store 免费）。"
+  echo "打开其中一个，在里面跑这一行："
+  echo "  curl -fsSL https://vaeann.github.io/BariStore/install.sh | sh"
+  echo "Open Minis 或 rootshell 上已有 BariStore？它还能用、还能更新。"
+  echo "它的「设置 > 切换到 a-Shell」会把一切带过来：不用重新设置。"
   exit 0
 fi
 
 DOCS="$HOME/Documents"
-TARBALL="${BARISTORE_TARBALL:-https://codeload.github.com/barismd/BariStore/tar.gz/refs/heads/main}"
+TARBALL="${BARISTORE_TARBALL:-https://codeload.github.com/vaeann/BariStore/tar.gz/refs/heads/main}"
 APP="$DOCS/.baristore/app"
 WORK="$DOCS/.baristore/install"
 
 ok=1
 rm -rf "$WORK"
 if ! mkdir -p "$WORK" "$DOCS/bin" 2>/dev/null; then
-  echo "Cannot write in $DOCS."
+  echo "写不进 $DOCS。"
   ok=0
 fi
 if [ "$ok" = 1 ]; then
-  echo "Downloading BariStore..."
-  curl -fsSL -o "$WORK/baristore.tar.gz" "$TARBALL" || { echo "The download failed: check the connection and run the line again."; ok=0; }
+  echo "正在下载 BariStore..."
+  curl -fsSL -o "$WORK/baristore.tar.gz" "$TARBALL" || { echo "下载失败：检查连接，再跑一次这一行。"; ok=0; }
 fi
 if [ "$ok" = 1 ]; then
-  tar -xzf "$WORK/baristore.tar.gz" -C "$WORK" || { echo "The download is damaged: run the line again."; ok=0; }
+  tar -xzf "$WORK/baristore.tar.gz" -C "$WORK" || { echo "下载的东西坏了：再跑一次这一行。"; ok=0; }
 fi
 SRC=""
 if [ "$ok" = 1 ]; then
   for d in "$WORK"/*/baristore; do
     [ -f "$d/__init__.py" ] && [ -f "$d/command.py" ] && SRC="$d"
   done
-  [ -n "$SRC" ] || { echo "The download holds no BariStore."; ok=0; }
+  [ -n "$SRC" ] || { echo "下载的东西里没有 BariStore。"; ok=0; }
 fi
 if [ "$ok" = 1 ]; then
   rm -rf "$APP.old"
@@ -59,7 +59,7 @@ if [ "$ok" = 1 ]; then
   if [ "$ok" = 1 ]; then
     rm -rf "$APP.old"
   else
-    echo "Could not put BariStore in place."
+    echo "没法把 BariStore 放到位。"
     [ -d "$APP.old" ] && rm -rf "$APP" && mv "$APP.old" "$APP"
   fi
 fi
@@ -68,5 +68,5 @@ if [ "$ok" = 1 ]; then
   # The pairing tool this branch held before (its pairing is taken over by BariStore at its first start).
   rm -rf "$DOCS/BariStore/pair.py" "$DOCS/BariStore/page.html" "$DOCS/BariStore/pairing"
   python3 "$DOCS/bin/baristore" --version
-  echo "Installed. Type baristore and press Return to open the store."
+  echo "装好了。输入 baristore 按回车打开商店。"
 fi
