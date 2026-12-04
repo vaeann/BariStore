@@ -49,12 +49,12 @@ class Enterprise(unittest.TestCase):
 
     def test_refused(self):
         other, _, _ = helpers.identity()
-        cases = [("wrong", profile(self.cert), "does not open"),
-                 ("secret", profile(other.leaf), "not made for this certificate"),
-                 ("secret", profile(self.cert, ExpirationDate=datetime.datetime(2020, 1, 1)), "expired"),
+        cases = [("wrong", profile(self.cert), "打不开"),
+                 ("secret", profile(other.leaf), "不是给这个证书做的"),
+                 ("secret", profile(self.cert, ExpirationDate=datetime.datetime(2020, 1, 1)), "过期"),
                  ("secret", profile(self.cert, ProvisionsAllDevices=False, ProvisionedDevices=["other"]),
-                  "does not include this device"),
-                 ("secret", b"not a profile", "not a provisioning profile")]
+                  "不包含这台设备"),
+                 ("secret", b"not a profile", "这不是描述文件")]
         for password, prof, words in cases:
             with self.assertRaises(enterprise.EnterpriseError) as e:
                 enterprise.save(self.p12, password, prof, UDID)
@@ -177,9 +177,9 @@ class Enterprise(unittest.TestCase):
 
         enterprise.save(self.p12, "secret", profile(self.cert, Entitlements={
             "application-identifier": "ENTTEAM123.app.one"}), UDID)
-        self.assertIn("First trust Example Corp", put("com.a", "A"))
+        self.assertIn("信任 Example Corp", put("com.a", "A"))
         done = put("com.b", "B")
-        self.assertNotIn("First trust", done, "the certificate is trusted already")
+        self.assertNotIn("先去「设置", done, "the certificate is trusted already")
         put("com.b", "B")                # the same app again: the same identifier
         self.assertEqual(asked, [])
         self.assertEqual(device, {"com.a.ENTTEAM123": "A", "com.b.ENTTEAM123": "B"})
@@ -192,7 +192,7 @@ class Enterprise(unittest.TestCase):
         install.save_installed(install.installed() + [old])
         device["com.c.APPLETEAM1"] = "C"
         j = job()
-        self.assertIn("Delete its old copy.", put("com.c", "C", j))
+        self.assertIn("删掉它的旧副本。", put("com.c", "C", j))
         self.assertEqual(j.moved, ["C"])
         self.assertEqual(device["com.c.ENTTEAM123"], "C")
         self.assertEqual(sorted(x.bundle_id for x in install.installed()),

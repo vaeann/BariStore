@@ -185,7 +185,7 @@ class Bundles(unittest.TestCase):
             f.write(os.urandom(300000))
         with self.assertRaises(bundle.BundleError) as e:
             bundle.peek(junk)
-        self.assertEqual(str(e.exception), "This file is not an IPA.")
+        self.assertEqual(str(e.exception), "这个文件不是 IPA。")
         helpers.rmtree(d)
 
     @unittest.skipUnless(helpers.RUST, "BARISTORE_RUST (rootshell's debug build) not set")

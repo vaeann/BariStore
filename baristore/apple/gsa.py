@@ -390,7 +390,7 @@ def ways_of(reply):
     for n in listed if isinstance(listed, list) else []:
         if isinstance(n, dict) and isinstance(n.get("id"), int) and n["id"] >= 0:
             shown = n.get("numberWithDialCode") if isinstance(n.get("numberWithDialCode"), str) else \
-                "your trusted number"
+                "你的受信任号码"
             numbers.append((n["id"], shown, n.get("pushMode") == "voice"))
     no_devices = isinstance(reply, dict) and reply.get("noTrustedDevices") is True
     return Ways(numbers, no_devices)
@@ -510,7 +510,7 @@ class CodePrompt:
 
 def prompt(way, ways, hint=None):
     def shown(number):
-        return next((s for i, s, _ in ways.numbers if i == number), "your trusted number")
+        return next((s for i, s, _ in ways.numbers if i == number), "你的受信任号码")
 
     if way == DEVICES:
         sent = "输入 Apple 发到你 Apple 设备上的验证码。"

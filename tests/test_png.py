@@ -138,7 +138,7 @@ class WithoutPillow(unittest.TestCase):
         picture = saved(pattern(512, 512, "RGBA"))
         name = icons.save_custom_icon(picture)
         self.assertEqual(icons.custom_icon(name), picture)
-        with self.assertRaisesRegex(ValueError, "cannot be read"):
+        with self.assertRaisesRegex(ValueError, "读不了"):
             icons.save_custom_icon(saved(pattern(16, 16, "RGB"), "JPEG"))
         started = time.monotonic()
         files = icons.icon_files(picture, [px for _, px in bundle.ICON_FILES])

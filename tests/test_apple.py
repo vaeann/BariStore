@@ -178,27 +178,27 @@ class SecondFactor(unittest.TestCase):
         asked = self.run_with(apple, ["123456"])
         labels = [label for _, label in asked[0].options]
         self.assertEqual(labels, ["Text +90 ••• •• 12", "Call +90 ••• •• 12", "Call +1 ••• 77",
-                                  "Send it to my Apple devices", "Send the code again"])
-        self.assertIn("Apple devices", asked[0].message)
+                                  "发到我的 Apple 设备", "再发一次验证码"])
+        self.assertIn("Apple 设备", asked[0].message)
         self.assertEqual(apple.calls[-1][0], "GET")       # validated with the devices
 
     def test_another_way_then_the_code(self):
         apple = Apple("x", numbers=self.NUMBERS)
         asked = self.run_with(apple, ["call:3", "123456"])
-        self.assertIn("Apple is calling +1 ••• 77", asked[1].message)
+        self.assertIn("Apple 正在打给 +1 ••• 77", asked[1].message)
         self.assertEqual(apple.calls[-2][2], {"phoneNumber": {"id": 3}, "mode": "voice"})
         self.assertEqual(apple.calls[-1][2]["mode"], "voice")
 
     def test_wrong_code_then_right(self):
         apple = Apple("x", numbers=self.NUMBERS)
         asked = self.run_with(apple, ["text:1", "654321", "123456"], by_phone=False)
-        self.assertTrue(asked[2].message.startswith("That code was wrong."))
+        self.assertTrue(asked[2].message.startswith("验证码不对。"))
 
     def test_by_phone_texts_the_first_number_that_takes_texts(self):
         apple = Apple("x", numbers=[(3, "+1 ••• 77", True), (5, "+44 ••• 01", False)])
         asked = self.run_with(apple, ["123456"], by_phone=True)
         self.assertEqual(apple.calls[1][2], {"phoneNumber": {"id": 5}, "mode": "sms"})
-        self.assertIn("texted to +44 ••• 01", asked[0].message)
+        self.assertIn("短信发到 +44 ••• 01", asked[0].message)
 
     def test_412_names_the_number_apple_has(self):
         apple = Apple("x", numbers=[(4, "+90 ••• 44", False)])
@@ -218,7 +218,7 @@ class SecondFactor(unittest.TestCase):
         apple = Apple("x", numbers=self.NUMBERS)
         apple.refuse_send = 403
         asked = self.run_with(apple, ["text:1", "123456"])
-        self.assertTrue(asked[1].message.startswith("Apple did not send it that way (HTTP 403)"))
+        self.assertTrue(asked[1].message.startswith("Apple 没用那种方式发（HTTP 403）"))
 
     def test_cancel(self):
         with self.assertRaises(gsa.Cancelled):
@@ -332,8 +332,8 @@ class SecondFactorOverHttp(unittest.TestCase):
     def test_a_text_message_code(self):
         # Apple asks for a text (secondaryAuth): a wrong code, then the right one.
         asked = self.run_with(["654321", "123456"], by_phone=True)
-        self.assertIn("texted to +90 ••• •• 12", asked[0].message)
-        self.assertTrue(asked[1].message.startswith("That code was wrong."))
+        self.assertIn("短信发到 +90 ••• •• 12", asked[0].message)
+        self.assertTrue(asked[1].message.startswith("验证码不对。"))
         calls = [(m, p, b) for m, p, _, b in AppleOverHttp.seen]
         self.assertEqual(calls, [
             ("GET", "/auth", None),
@@ -354,7 +354,7 @@ class SecondFactorOverHttp(unittest.TestCase):
         # The devices first; then a call to the second number; a number Apple
         # does not have (412) becomes the one it names; then the devices again.
         asked = self.run_with(["call:3", "text:9", "devices", "123456"], by_phone=False)
-        self.assertIn("Apple is calling +1 ••• 77", asked[1].message)
+        self.assertIn("Apple 正在打给 +1 ••• 77", asked[1].message)
         sent = [(p, b) for m, p, _, b in AppleOverHttp.seen if m in ("PUT", "GET") and p != "/auth"]
         self.assertEqual(sent, [
             ("/trustedDeviceSecondaryAuth", None),

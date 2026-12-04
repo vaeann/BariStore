@@ -71,20 +71,20 @@ class Open(unittest.TestCase):
         payload, _ = old_home()
         text = seal(payload)
         self.assertEqual(switch.open_file(text, PASSWORD)["version"], "1.2.4")
-        with self.assertRaisesRegex(switch.SwitchError, "Wrong password"):
+        with self.assertRaisesRegex(switch.SwitchError, "密码不对"):
             switch.open_file(text, PASSWORD[:-1])
         env = json.loads(text)
         env["data"] = env["data"][:40] + ("A" if env["data"][40] != "A" else "B") + env["data"][41:]
-        with self.assertRaisesRegex(switch.SwitchError, "Wrong password, or the file is damaged"):
+        with self.assertRaisesRegex(switch.SwitchError, "密码不对，或者文件坏了"):
             switch.open_file(json.dumps(env), PASSWORD)
         for broken in ("not json", "{}", '{"something": 1}'):
-            with self.assertRaisesRegex(switch.SwitchError, "not a BariStore switch file"):
+            with self.assertRaisesRegex(switch.SwitchError, "这不是 BariStore 的切换文件"):
                 switch.open_file(broken, PASSWORD)
-        with self.assertRaisesRegex(switch.SwitchError, "newer BariStore"):
+        with self.assertRaisesRegex(switch.SwitchError, "更新版的 BariStore"):
             switch.open_file(seal(payload, fmt=2), PASSWORD)
         env = json.loads(text)
         env["iterations"] = 10
-        with self.assertRaisesRegex(switch.SwitchError, "damaged"):
+        with self.assertRaisesRegex(switch.SwitchError, "文件坏了"):
             switch.open_file(json.dumps(env), PASSWORD)
 
     def test_what_may_come(self):
@@ -98,10 +98,10 @@ class Open(unittest.TestCase):
         for name in ("/etc/passwd", "a/../b", "anisette-../../x.plist", "icons/../account.plist", "app-icons/x.png"):
             self.assertFalse(switch.allowed(name), name)
         nothing = {"files": {"team": base64.b64encode(b"T").decode()}}
-        with self.assertRaisesRegex(switch.SwitchError, "no pairing and no Apple ID"):
+        with self.assertRaisesRegex(switch.SwitchError, "没有配对也没有 Apple ID"):
             switch.checked(nothing)
         bad = dict(payload, files=dict(payload["files"], **{"pairing.plist": base64.b64encode(b"<plist>").decode()}))
-        with self.assertRaisesRegex(switch.SwitchError, "pairing in the file"):
+        with self.assertRaisesRegex(switch.SwitchError, "配对读不出来"):
             switch.checked(bad)
         bad = dict(payload, files=dict(payload["files"], **{"installed.json": base64.b64encode(b"{}").decode()}))
         with self.assertRaisesRegex(switch.SwitchError, "installed.json"):
@@ -158,7 +158,7 @@ class Store(unittest.TestCase):
         r = self.post("/api/switch", {"path": path, "password": PASSWORD})
         self.assertTrue(r["ok"], r)
         self.assertEqual((r["origin"], r["deleted"], r["done"]), ("rootshell", True, True))
-        self.assertIn("paired with Test iPhone", r["what"])
+        self.assertIn("已与 Test iPhone 配对", r["what"])
         self.assertFalse(os.path.exists(path))
         s = self.app.snapshot()
         self.assertTrue(s["setup"]["paired"] and s["setup"]["signed_in"])

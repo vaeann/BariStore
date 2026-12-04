@@ -112,7 +112,7 @@ class Store(unittest.TestCase):
             closed = s.getsockname()[1]
         with self.assertRaises(http.HttpError) as e:
             store.get(http.Client(timeout=10), "http://127.0.0.1:%d/" % closed, "application/json")
-        self.assertIn("refused", str(e.exception))
+        self.assertIn("被拒绝", str(e.exception))
 
     def test_livecontainer_copies_in_the_picks(self):
         rel = {"tag_name": "3.8.0", "draft": False, "prerelease": False, "body": "", "name": "3.8.0",
@@ -236,12 +236,12 @@ class Labels(unittest.TestCase):
         apps = [("com.rileytestut.AltStore.T", "Husk"), ("com.kdt.livecontainer.T", "LiveContainer")]
         entries = [install.Installed(bundle_id="com.rileytestut.AltStore.T", original_id="com.leviidev.Husk")]
         rows = [(r["title"], r["note"], r["app"]) for r in app_mod.label_app_ids(ids, apps, entries)]
-        self.assertEqual(rows, [("AltStore", "used by Husk", "Husk"),
-                                ("Husk", "created under the AltStore App ID", "Husk"),
+        self.assertEqual(rows, [("AltStore", "被 Husk 占用", "Husk"),
+                                ("Husk", "在 AltStore 的 App ID 下创建", "Husk"),
                                 ("LiveContainer", "", "LiveContainer"),
-                                ("LiveContainer", "extension", "LiveContainer"),
+                                ("LiveContainer", "扩展", "LiveContainer"),
                                 ("SideStore", "", ""),
-                                ("AltWidget", "under SideStore", "")])
+                                ("AltWidget", "在 SideStore 名下", "")])
 
 
 OLD_MAC = "<MacBookPro13,3> <Mac OS X;10.12.6;16G29> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"
@@ -313,12 +313,12 @@ class Small(unittest.TestCase):
                                           {"id": 2, "pushMode": "sms", "nonFTEU": True}],
                   "authenticationType": "hsa2"}
         ways = gsa.ways_of(listed)
-        self.assertEqual(ways.numbers, [(3, "+90 (•••) •••-••12", True), (2, "your trusted number", False)])
+        self.assertEqual(ways.numbers, [(3, "+90 (•••) •••-••12", True), (2, "你的受信任号码", False)])
         self.assertFalse(ways.no_devices)
         nothing = gsa.ways_of({"noTrustedDevices": True})
         self.assertEqual((nothing.numbers, nothing.no_devices), ([], True))
         menu = gsa.prompt(("phone", 2, False), ways, "That code was wrong. Try again.")
-        self.assertEqual(menu.message, "That code was wrong. Try again. Enter the code Apple texted to your trusted number.")
+        self.assertEqual(menu.message, "That code was wrong. Try again. 输入 Apple 短信发到 你的受信任号码 的验证码。")
         self.assertEqual([v for v, _ in menu.options], ["call:3", "text:2", "call:2", "devices", "again"])
         self.assertEqual(gsa.answer_of("call:3"), ("way", ("phone", 3, True)))
         self.assertEqual(gsa.answer_of("text:2"), ("way", ("phone", 2, False)))

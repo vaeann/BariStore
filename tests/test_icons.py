@@ -140,7 +140,7 @@ class Unavailable(unittest.TestCase):
         return icons.get(store.client(), self.base + path, icons.ICON)
 
     def test_asked_once(self):
-        for path, why in (("/gone.png", "HTTP 404"), ("/page.png", "not an image")):
+        for path, why in (("/gone.png", "HTTP 404"), ("/page.png", "不是图片")):
             for _ in range(3):
                 with self.assertRaises(ValueError) as e:
                     self.get(path)
@@ -171,7 +171,7 @@ class Unavailable(unittest.TestCase):
         self.assertEqual(str(e.exception), "HTTP 429")
         with self.assertRaises(ValueError) as e:
             self.get("/busy2.png")
-        self.assertEqual(str(e.exception), "127.0.0.1 is busy (HTTP 429)")
+        self.assertEqual(str(e.exception), "127.0.0.1 正忙（HTTP 429）")
         self.assertEqual((Asked.hits["/busy1.png"], Asked.hits["/busy2.png"]), (1, 0))
 
 
