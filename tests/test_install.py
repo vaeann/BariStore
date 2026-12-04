@@ -85,7 +85,7 @@ class Install(unittest.TestCase):
                 f.write("x")
         out = self.install()
         self.assertIn("baristore %s" % version_now(), out)
-        self.assertIn("Installed.", out)
+        self.assertIn("装好了", out)
         command = os.path.join(self.docs, "bin", "baristore")
         self.assertTrue(os.access(command, os.X_OK))
         self.assertTrue(os.path.isfile(os.path.join(self.docs, ".baristore", "app", "baristore", "page.html")))
@@ -106,7 +106,7 @@ class Install(unittest.TestCase):
         # Again: the newest build in place of the installed one.
         marker = os.path.join(self.docs, ".baristore", "app", "baristore", "old-file")
         open(marker, "w").close()
-        self.assertIn("Installed.", self.install())
+        self.assertIn("装好了", self.install())
         self.assertFalse(os.path.exists(marker))
         # Data stays.
         self.assertTrue(os.path.isdir(os.path.join(self.docs, ".baristore")))
@@ -114,24 +114,24 @@ class Install(unittest.TestCase):
     def test_nothing_outside_a_shell(self):
         # Open Minis's and rootshell's lines reach the same script: it says where BariStore went.
         out = self.install(TERM_PROGRAM="")
-        self.assertIn("BariStore now runs in a-Shell", out)
-        self.assertIn("Switch to a-Shell", out)
+        self.assertIn("BariStore 现在跑在 a-Shell", out)
+        self.assertIn("切换到 a-Shell", out)
         self.assertEqual(os.listdir(self.docs), [])
         r = subprocess.run(["sh", "-c", open(os.path.join(ROOT, "docs", "install.sh")).read()], capture_output=True,
                            env=self.env(TERM_PROGRAM="rootshell"), cwd=self.docs, timeout=60)
-        self.assertIn("curl -fsSL https://barismd.github.io/BariStore/install.sh | sh", r.stdout.decode())
+        self.assertIn("curl -fsSL https://vaeann.github.io/BariStore/install.sh | sh", r.stdout.decode())
         self.assertEqual(os.listdir(self.docs), [])
 
     def test_failed_download_keeps_the_install(self):
         self.install()
         out = self.install(BARISTORE_TARBALL="file://" + self.tar + ".missing")
-        self.assertIn("The download failed", out)
-        self.assertNotIn("Installed.", out)
+        self.assertIn("下载失败", out)
+        self.assertNotIn("装好了", out)
         self.assertTrue(os.path.isfile(os.path.join(self.docs, ".baristore", "app", "baristore", "__init__.py")))
         with open(self.tar, "wb") as f:
             f.write(b"not a tarball")
         out = self.install()
-        self.assertIn("The download is damaged", out)
+        self.assertIn("下载的东西坏了", out)
         self.assertTrue(os.path.isfile(os.path.join(self.docs, ".baristore", "app", "baristore", "__init__.py")))
 
 
@@ -199,7 +199,7 @@ class Update(unittest.TestCase):
         now = version_now()
         self.assertEqual(self.update(now, None), "RESULT None")
         # A download that is not the version published changes nothing.
-        self.assertIn("ERROR the new build is not usable", self.update("9.9.9", "9.9.8"))
+        self.assertIn("ERROR 新版本用不了", self.update("9.9.9", "9.9.8"))
         self.assertEqual(self.installed_version(), now)
         command = os.path.join(self.home, "Documents", "bin", "baristore")
         with open(command, "a") as f:
