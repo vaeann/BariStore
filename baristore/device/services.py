@@ -36,7 +36,7 @@ class ServiceConn:
                 raise ServiceError("unexpected RSDCheckin answer: %r" % first)
             second = s.recv()
             if "Error" in second:
-                raise ServiceError("the device refused %s: %r" % (names[0], second["Error"]))
+                raise ServiceError("设备拒绝了 %s：%r" % (names[0], second["Error"]))
             if second.get("Request") != "StartService":
                 raise ServiceError("unexpected StartService answer: %r" % second)
         except BaseException:
@@ -218,7 +218,7 @@ def install(session, ipa, progress):
         except ServiceError:
             pass
         with open(ipa, "rb") as f:
-            afc.write_file(remote, f, size, lambda done, total: progress("Uploading", done * 100 // max(total, 1)))
+            afc.write_file(remote, f, size, lambda done, total: progress("正在上传", done * 100 // max(total, 1)))
     finally:
         afc.close()
     secs = max(time.monotonic() - started, 0.001)
@@ -230,7 +230,7 @@ def install(session, ipa, progress):
             while True:
                 reply = s.recv(timeout=300)
                 if "Error" in reply:
-                    raise ServiceError("install failed: %s %s" % (reply.get("Error") or "error",
+                    raise ServiceError("安装失败：%s %s" % (reply.get("Error") or "error",
                                                                    reply.get("ErrorDescription") or ""))
                 status = reply.get("Status") or ""
                 if status == "Complete":
@@ -257,7 +257,7 @@ def uninstall(session, bundle_id):
         while True:
             reply = s.recv(timeout=120)
             if "Error" in reply:
-                raise ServiceError("uninstall failed: %r" % reply["Error"])
+                raise ServiceError("卸载失败：%r" % reply["Error"])
             if reply.get("Status") == "Complete":
                 return
     finally:
@@ -275,7 +275,7 @@ def install_profile(session, profile):
         s.close()
     status = reply.get("Status")
     if status != 0:
-        raise ServiceError("the device refused the profile (status %r)" % (status,))
+        raise ServiceError("设备拒绝了描述文件（状态 %r）" % (status,))
 
 
 def installed_apps(session):
@@ -292,7 +292,7 @@ def installed_apps(session):
             if isinstance(listed, list):
                 apps += [a for a in listed if isinstance(a, dict)]
             if "Error" in reply:
-                raise ServiceError("listing apps failed: %r" % reply["Error"])
+                raise ServiceError("列应用失败：%r" % reply["Error"])
             if reply.get("Status") == "Complete":
                 return apps
     finally:
@@ -308,7 +308,7 @@ def app_container(session, bundle_id, documents_only):
         reply = s.request({"Command": "VendDocuments" if documents_only else "VendContainer",
                            "Identifier": bundle_id})
         if "Error" in reply:
-            raise ServiceError("cannot open the container of %s: %r" % (bundle_id, reply["Error"]))
+            raise ServiceError("打不开 %s 的容器：%r" % (bundle_id, reply["Error"]))
     except BaseException:
         s.close()
         raise

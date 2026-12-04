@@ -17,7 +17,7 @@ from .log import recent as recent_log
 from .pairing import flow
 from .sign import bundle, p12
 
-DEVMODE_OFF = "Developer Mode is off. Turn it on in Settings › Privacy & Security, then try again."
+DEVMODE_OFF = "开发者模式没开。先去「设置 › 隐私与安全性」打开开发者模式，再重试。"
 
 
 class TaskError(Exception):
@@ -281,7 +281,7 @@ class App:
             self.check_route()
             record = flow.load_record()
             if record is None:
-                raise TaskError("This device is not paired yet.")
+                raise TaskError("这台设备还没配对。")
             s = self._open_session(record, wait)
             try:
                 dm = services.developer_mode(s)
@@ -320,26 +320,26 @@ class App:
 
     def pair(self):
         # Pairing itself would work without LocalDevVPN, but nothing after it would.
-        self.step("Checking Wi-Fi and LocalDevVPN")
+        self.step("正在检查 Wi-Fi 和 LocalDevVPN")
         self.check_route()
 
         def on_event(kind, value):
             if kind == "waiting":
                 with self.lock:
                     self.i["pairing_waiting"] = True
-                self.step("Waiting for Settings")
+                self.step("等你在设置里操作")
             elif kind == "code":
                 code, attempt = value
                 with self.lock:
                     self.i["pairing_code"] = code
-                self.step("Type %s in Settings (it shows in the Picture in Picture too)"
-                          % ("the code" if attempt == 1 else "the new code"))
+                self.step("在设置里输入%s（画中画里也有显示）"
+                          % ("这个验证码" if attempt == 1 else "新验证码"))
             elif kind == "wrong":
                 with self.lock:
                     self.i["pairing_code"] = ""
-                self.step("Wrong code. Tap Pair with BariStore again: a new code comes (%d tries left)." % value)
+                self.step("验证码不对。再点一次「与 BariStore 配对」，会来新验证码（还剩 %d 次）。" % value)
             elif kind == "paired":
-                self.step("Paired with %s" % value)
+                self.step("已与 %s 配对" % value)
 
         try:
             record = flow.run(on_event, self.cancelled)
@@ -352,10 +352,10 @@ class App:
         with self.lock:
             self.i["setup"].update(paired=True, udid=record.peer.udid, device_name=record.peer.name)
         # Prove the new record works and learn Developer Mode's state now.
-        self.step("Checking the connection")
+        self.step("正在检查连接")
         try:
             self.device()
-            return "Paired with %s." % record.peer.name
+            return "已与 %s 配对。" % record.peer.name
         except Exception as e:
             log("pair: paired, but the first connection failed: %s" % e)
             return "Paired with %s, but not connected yet. %s" % (record.peer.name, e)
@@ -373,31 +373,30 @@ class App:
                 # A network failure must not sign anyone out: the page keeps
                 # the account and says what failed.
                 log("apple: saved session unusable: %s" % e)
-                raise TaskError("Apple did not accept the saved sign-in (%s). Try again, or sign in again in "
-                                "Options." % e)
+                raise TaskError("Apple 不认之前保存的登录（%s）。重试，或者去设置里重新登录。" % e)
 
     def login(self, email, password):
         def ask(prompt):
             # Each other way as "answer<TAB>label" (the page shows a button for each).
-            return self.ask("code", "Verification code", prompt.message,
+            return self.ask("code", "验证码", prompt.message,
                             ["%s\t%s" % (v, label) for v, label in prompt.options])
 
-        self.step("Signing in to Apple")
+        self.step("正在登录 Apple")
         gs, account = gsa.login(email.strip(), password, ask, self.step, store.client())
         try:
             account.save()
         except OSError as e:
             raise TaskError("signed in, but the session could not be saved: %s" % e)
-        self.step("Loading your team")
+        self.step("正在加载你的团队")
         teams = portal_mod.Portal(gs, account).teams()
         if not teams:
-            raise TaskError("This Apple ID has no developer team")
+            raise TaskError("这个 Apple ID 没有开发者团队")
         team = teams[0]
         if len(teams) > 1:
             labels = ["%s (%s)" % (t.name, "free" if t.free else t.kind) for t in teams]
-            pick = self.ask("choice", "Team", "Which team signs your apps?", labels)
+            pick = self.ask("choice", "团队", "用哪个团队给你的应用签名？", labels)
             if pick not in labels:
-                raise TaskError("Cancelled")
+                raise TaskError("已取消")
             team = teams[labels.index(pick)]
         save_team(team)
         with self.lock:
@@ -456,9 +455,9 @@ class App:
         with self.lock:
             a = next((a for a in self.i["catalog"] if a["key"] == key), None)
             if a is None:
-                raise TaskError("This app is no longer in the store.")
+                raise TaskError("这个应用已不在商店里。")
             if not 0 <= index < len(a["versions"]):
-                raise TaskError("This version is no longer offered.")
+                raise TaskError("这个版本已不再提供。")
             return a, dict(a["versions"][index])
 
     def ipa_info(self, key, index):
@@ -476,12 +475,12 @@ class App:
         entries = install.installed()
         e = next((x for x in entries if x.bundle_id == bundle_id), None)
         if e is None:
-            raise TaskError("BariStore did not install this app.")
+            raise TaskError("这个应用不是 BariStore 装的。")
         with self.lock:
             offered = any(v["source_url"] == e.origin and v["channel"] == channel
                           for a in self.i["catalog"] if a["key"] == e.store_key for v in a["versions"])
         if not offered:
-            raise TaskError("Its source does not offer that track.")
+            raise TaskError("它的软件源没有这个通道。")
         e.channel = channel
         install.save_installed(entries)
         return ""
@@ -493,9 +492,9 @@ class App:
         url = url.strip().rstrip("/")
         if not url:
             state.save_settings({"anisette": ""})
-            return "Automatic: BariStore tries its servers in turn."
+            return "自动：BariStore 会依次试它自己的服务器。"
         if url not in anisette.SERVERS and url not in anisette.added():
-            raise TaskError("Add the server first.")
+            raise TaskError("先添加服务器。")
         return self._choose_anisette(url)
 
     def add_anisette(self, url):
@@ -505,7 +504,7 @@ class App:
         host = url.removeprefix("https://") if url.startswith("https://") else \
             url.removeprefix("http://") if url.startswith("http://") else ""
         if not host or any(c.isspace() for c in host):
-            raise TaskError("Enter the server's address, starting with https://")
+            raise TaskError("输入服务器地址，要以 https:// 开头")
         message = self._choose_anisette(url)
         listed = anisette.added()
         if url not in anisette.SERVERS and url not in listed:
@@ -530,7 +529,7 @@ class App:
     def add_source(self, url):
         url = url.strip()
         if not url.startswith("https://"):
-            raise TaskError("The address must start with https://")
+            raise TaskError("地址要以 https:// 开头")
         listed = store.sources()
         if not any(s["url"] == url for s in listed):
             listed.append({"url": url, "name": store.default_name(url) or url, "error": ""})
@@ -545,7 +544,7 @@ class App:
         with self.lock:
             s = self.i["setup"]
             if not s["team"]:
-                raise TaskError("Sign in to Apple first (Options › Apple ID).")
+                raise TaskError("先登录 Apple（设置 › Apple ID）。")
             return portal_mod.Team(s["team"], s["team_name"], "", s["free"] if s["free"] is not None else True)
 
     def team_checked(self, apple):
@@ -570,7 +569,7 @@ class App:
     def job(self):
         """The start of an install, update or refresh: the device (with
         Developer Mode on), the Apple ID and its team."""
-        self.step("Connecting")
+        self.step("正在连接")
         s = self.device()
         with self.lock:
             if self.i["setup"]["devmode"] is False:
@@ -578,28 +577,28 @@ class App:
         ent = enterprise.load()
         if ent is not None:
             return self.enterprise_job(s, ent)
-        self.step("Checking your Apple ID")
+        self.step("正在检查你的 Apple ID")
         apple = self.apple()
         team = self.team_checked(apple)
         with self.lock:
             udid = s.udid or self.i["setup"]["udid"]
             name = self.i["setup"]["device_name"]
         if not udid:
-            raise TaskError("This device's UDID is unknown. Pair again (Options › Pairing).")
-        return Job(s, apple, team, udid, name or "iOS device")
+            raise TaskError("还不知道这台设备的 UDID。重新配对（设置 › 配对）。")
+        return Job(s, apple, team, udid, name or "iOS 设备")
 
     def enterprise_job(self, s, ent):
         with self.lock:
             udid = s.udid or self.i["setup"]["udid"]
             name = self.i["setup"]["device_name"]
-        return Job(s, None, portal_mod.Team(ent.team, ent.team_name, "enterprise", False), udid, name or "iOS device",
+        return Job(s, None, portal_mod.Team(ent.team, ent.team_name, "enterprise", False), udid, name or "iOS 设备",
                    ent)
 
     def downloading(self):
         """A download's progress, as the task sheet shows it."""
         def show(done, total):
             pct = done * 100 // total if total else 0
-            self.progress("Downloading %d of %d MB" % (done // 1000000, max(total, done) // 1000000), pct)
+            self.progress("正在下载：%d / %d MB" % (done // 1000000, max(total, done) // 1000000), pct)
         return show
 
     def asker(self):
@@ -628,7 +627,7 @@ class App:
 
     def _received(self, path):
         if os.path.dirname(os.path.abspath(path)) != os.path.abspath(state.path("ipas")):
-            raise TaskError("That file is not one BariStore received.")
+            raise TaskError("这个文件不是 BariStore 收到的那个。")
 
     def install_local(self, path, opts, reuse):
         """Installs an IPA the user picked (uploaded by the page into ipas/)."""
@@ -664,7 +663,7 @@ class App:
         started = time.monotonic()
 
         def status(stage, pct):
-            self.progress("%s %d%%" % ("Uploading" if stage == "Uploading" else "Installing", pct), pct)
+            self.progress("%s %d%%" % ("正在上传" if stage == "正在上传" else "正在安装", pct), pct)
 
         install.install_signed(job.session, prepared.path, entry, status)
         log("install: uploaded and installed %d MB in %.1f s" % (prepared.size // 1000000,
@@ -676,7 +675,7 @@ class App:
             job.moved.append(entry.name)
         record = flow.load_record()
         if record and install.reads_pairing_file(entry.kind):
-            self.step("Giving the app the pairing file")
+            self.step("正在把配对文件给这个应用")
             try:
                 install.place_pairing_file(job.session, prepared.main_id, entry.kind, record)
             except Exception as e:
@@ -688,11 +687,11 @@ class App:
         first = previous is None and len(install.installed()) <= 1
         job.first = job.first or first
         job.signed.append(entry.bundle_id)
-        memory = " Apple did not add Increased Memory Limit to its profile." \
+        memory = " Apple 没把「提高内存上限」加进它的描述文件。" \
             if opts.increased_memory and not prepared.increased_memory else ""
-        trust = (" First trust %s in Settings › General › VPN & Device Management." % (
-            job.team.name if job.enterprise else "your Apple ID")) if first else ""
-        old = " Delete its old copy." if moved else ""
+        trust = (" 先去「设置 › 通用 › VPN与设备管理」里信任 %s。" % (
+            job.team.name if job.enterprise else "你的 Apple ID")) if first else ""
+        old = " 删掉它的旧副本。" if moved else ""
         return "%s is installed.%s%s%s" % (entry.name, old, memory, trust)
 
     def finish(self, job):
@@ -711,29 +710,29 @@ class App:
             return ""
 
         def offer():
-            self.offer_next({"label": "Give LiveContainer the certificate", "action": "lc_certificate",
+            self.offer_next({"label": "把证书给 LiveContainer", "action": "lc_certificate",
                              "bundle_id": lc.bundle_id, "name": lc.name})
 
         if job.first:
             offer()
-            return " Then give %s the certificate: it opens and stores it for its JIT-less mode." % lc.name
-        self.step("Giving %s the certificate" % lc.name)
+            return " 再把证书给 %s：它会打开并存好，供无 JIT 模式用。" % lc.name
+        self.step("正在把证书给 %s" % lc.name)
         if self.give_certificate(cert):
-            return " %s opened and stored the certificate for its JIT-less mode." % lc.name
+            return " %s 已打开并存好证书，供无 JIT 模式用。" % lc.name
         log("livecontainer: the certificate was not sent")
         offer()
-        return " %s needs the new certificate for its JIT-less mode: tap the button below." % lc.name
+        return " %s 的无 JIT 模式需要新证书：点下面的按钮。" % lc.name
 
     def refresh_app(self, bundle_id):
         e = next((x for x in install.installed() if x.bundle_id == bundle_id), None)
         if e is None:
-            raise TaskError("BariStore did not install this app.")
+            raise TaskError("这个应用不是 BariStore 装的。")
         return self.refresh([e])
 
     def refresh_all(self):
         entries = install.installed()
         if not entries:
-            return "No apps to refresh."
+            return "没有要刷新的应用。"
         return self.refresh(entries)
 
     def refresh(self, entries):
@@ -746,7 +745,7 @@ class App:
         if job.enterprise is not None:
             return self.refresh_enterprise(job, entries)
         started = time.monotonic()
-        self.step("Checking the certificate, App IDs and apps")
+        self.step("正在检查证书、App ID 和应用")
         self.ensure_shared(job)
         sh = job.shared[0]
         gone = self.forget_missing(sh.on_device)
@@ -785,16 +784,16 @@ class App:
         more = ""
         if until:
             days = (max(until - int(time.time()), 0) + 43200) // 86400
-            more = " for less than a day" if days == 0 else " for 1 more day" if days == 1 else \
-                " for %d more days" % days
+            more = "，延长不到一天" if days == 0 else "，延长 1 天" if days == 1 else \
+                "，延长 %d 天" % days
         # Short, for the Refresh all Shortcut's answer too (owner, 1.2.4-alpha.1).
         if not refreshed:
             text = ""
         elif not failed:
-            text = "All apps are refreshed%s." % more
+            text = "所有应用已刷新%s。" % more
         else:
             names = [e.name for e in install.installed() if e.bundle_id in refreshed]
-            text = "Refreshed%s: %s." % (more, ", ".join(names))
+            text = "已刷新%s：%s。" % (more, ", ".join(names))
         if gone:
             names = [g.name for g in gone]
             text = "%s%s%s %s no longer on this device: BariStore forgot %s." % (
@@ -802,7 +801,7 @@ class App:
                 "it" if len(names) == 1 else "them")
         text += lc
         if failed:
-            raise TaskError("%s%sNot refreshed: %s" % (text, " " if text else "", "; ".join(failed)))
+            raise TaskError("%s%s没刷新：%s" % (text, " " if text else "", "; ".join(failed)))
         return text.strip()
 
     def refresh_enterprise(self, job, entries):
@@ -817,12 +816,12 @@ class App:
             except Exception as err:
                 log("refresh: %s: %s" % (e.name, err))
                 failed.append("%s: %s" % (e.name, err))
-        until = time.strftime("%d %b %Y", time.localtime(job.enterprise.json()["expires"] or time.time()))
-        text = "All apps are signed until %s." % until
+        until = time.strftime("%Y年%m月%d日", time.localtime(job.enterprise.json()["expires"] or time.time()))
+        text = "所有应用的签名有效期到 %s。" % until
         if job.moved:
             text += " Delete the old %s of %s." % ("copy" if len(job.moved) == 1 else "copies", ", ".join(job.moved))
         if failed:
-            raise TaskError("Not refreshed: %s" % "; ".join(failed))
+            raise TaskError("没刷新：%s" % "; ".join(failed))
         return text
 
     def forget_missing(self, on_device):
@@ -849,7 +848,7 @@ class App:
         if not os.path.isfile(entry.ipa_path):
             # Cleared from the cache: download it again from where it came from.
             if not entry.source_url:
-                raise TaskError("The IPA this app was installed from is gone. Add it again with Add IPA.")
+                raise TaskError("这个应用当初装它的 IPA 没了。用「添加 IPA」重新加一次。")
             v = {"source": "", "source_url": "", "channel": "", "version": entry.version, "date": "",
                  "url": entry.source_url, "size": 0, "sha256": "", "min_os": "", "notes": "", "warning": ""}
             entry.ipa_path = store.download(v, self.downloading())
@@ -894,10 +893,10 @@ class App:
         entries = install.installed()
         e = next((x for x in entries if x.bundle_id == bundle_id), None)
         if e is None:
-            raise TaskError("BariStore did not install this app.")
+            raise TaskError("这个应用不是 BariStore 装的。")
         o = self.offer(e)
         if o is None:
-            raise TaskError("Its source no longer offers it.")
+            raise TaskError("它的软件源已不再提供它。")
         v = o[2]
         path = store.download(v, self.downloading())
         old, e.ipa_path = e.ipa_path, path
@@ -908,19 +907,19 @@ class App:
                 pass
         e.version, e.source_url = v["version"], v["url"]
         self.sign_and_install(job, e.ipa_path, e.signing_options(), install.Reuse(), e)
-        return "%s is updated to %s." % (e.name, v["version"])
+        return "%s 已更新到 %s。" % (e.name, v["version"])
 
     def update_all(self):
         """Every update in one task: the device, the Apple ID and what Apple
         says for all of them are asked for once."""
         listed = self.updates()
         if not listed:
-            return "No updates found."
+            return "没有发现更新。"
         job = self.job()
         failed = []
         for n, u in enumerate(listed):
             with self.lock:
-                self._task()["title"] = "Updating %d of %d" % (n + 1, len(listed))
+                self._task()["title"] = "正在更新第 %d 个，共 %d 个" % (n + 1, len(listed))
             try:
                 self.update_one(job, u["bundle_id"])
             except Exception as err:
@@ -945,10 +944,10 @@ class App:
         entries = install.installed()
         e = next((x for x in entries if x.bundle_id == bundle_id), None)
         if e is None:
-            raise TaskError("BariStore did not install this app.")
+            raise TaskError("这个应用不是 BariStore 装的。")
         if icon is not None:
             if icon and icons.custom_icon(icon) is None:
-                raise TaskError("The icon you chose is gone: choose it again.")
+                raise TaskError("你选的图标没了：重新选一张。")
             e.options.icon = icon
         e.options.increased_memory = e.options.increased_memory or memory
         install.save_installed(entries)
@@ -959,7 +958,7 @@ class App:
         options, and installs it over itself: its data and App IDs stay."""
         e = next((x for x in install.installed() if x.bundle_id == bundle_id), None)
         if e is None:
-            raise TaskError("BariStore did not install this app.")
+            raise TaskError("这个应用不是 BariStore 装的。")
         if not os.path.isfile(e.ipa_path):
             raise TaskError("BariStore no longer has this app's IPA. The change is kept for its next update.")
         job = self.job()
@@ -992,8 +991,7 @@ class App:
 
     def open_livecontainer(self, url):
         if not self.open_app(url):
-            raise TaskError("LiveContainer did not open. Is it installed and trusted (Settings › General › VPN & Device "
-                            "Management)?")
+            raise TaskError("LiveContainer 没打开。它装了吗、信任了吗（设置 › 通用 › VPN与设备管理）？")
 
     def lc_install(self, key, index):
         """Install to LiveContainer, for an app from a source. An app from one
@@ -1006,11 +1004,11 @@ class App:
         app, v = self._version(key, index)
         source = next((s for s in store.sources() if s["url"] == v["source_url"]), None)
         if source:
-            self.step("Checking LiveContainer's sources")
+            self.step("正在检查 LiveContainer 的软件源")
             try:
                 listed = self.lc_sources()
                 if not any(u.rstrip("/") == source["url"].rstrip("/") for u in listed):
-                    self.step("Opening LiveContainer")
+                    self.step("正在打开 LiveContainer")
                     self.open_livecontainer("livecontainer://source?url=" + install.percent_encode(source["url"]))
                     return "LiveContainer has %s in its Sources now and shows its apps: tap %s there to install it." % (
                         source["name"], app["name"])
@@ -1018,9 +1016,9 @@ class App:
                 raise
             except Exception as e:
                 log("livecontainer: its sources cannot be read (%s); installing %s directly" % (e, app["name"]))
-        self.step("Opening LiveContainer")
+        self.step("正在打开 LiveContainer")
         self.open_livecontainer("livecontainer://install?url=" + install.percent_encode(v["url"]))
-        return "LiveContainer downloads and installs %s." % app["name"]
+        return "LiveContainer 会下载并安装 %s。" % app["name"]
 
     def lc_sources(self):
         """The AltSources LiveContainer lists (LCAltStoreSourceURLs in its
@@ -1034,7 +1032,7 @@ class App:
             (e.bundle_id for e in install.installed()
              if e.kind in (install.LIVECONTAINER, install.LIVECONTAINER_SIDESTORE)), None)
         if lc is None:
-            raise TaskError("LiveContainer is not on this device")
+            raise TaskError("这台设备上没有 LiveContainer")
         afc = services.app_container(s, lc, False)
         try:
             try:
@@ -1059,18 +1057,18 @@ class App:
         info = bundle.peek(path)
         share = web.Share(path)
         try:
-            self.step("Opening LiveContainer")
+            self.step("正在打开 LiveContainer")
             self.open_livecontainer("livecontainer://install?url=" + install.percent_encode(share.url()))
-            self.step("Waiting for LiveContainer to ask for %s" % info.name)
+            self.step("正在等 LiveContainer 来取 %s" % info.name)
             last_sent, last_at = 0, time.monotonic()
             while not share.done():
                 time.sleep(0.5)
                 if self.cancelled.is_set():
-                    raise TaskError("Cancelled.")
+                    raise TaskError("已取消。")
                 sent, size = share.sent(), share.size
                 if sent != last_sent:
                     last_sent, last_at = sent, time.monotonic()
-                    self.progress("LiveContainer is receiving %s: %d of %d MB" % (info.name, sent // 1000000,
+                    self.progress("LiveContainer 正在接收 %s：%d / %d MB" % (info.name, sent // 1000000,
                                                                                  size // 1000000),
                                   sent * 100 // max(size, 1))
                 elif time.monotonic() - last_at > (120 if sent == 0 else 60):
@@ -1079,16 +1077,15 @@ class App:
         finally:
             share.close()
         log("livecontainer: %s sent (%d MB)" % (info.name, share.size // 1000000))
-        return "LiveContainer received %s and installs it now." % info.name
+        return "LiveContainer 已收到 %s，正在安装。" % info.name
 
     def lc_certificate(self):
         """LiveContainer stores the certificate (JIT-less mode) from its
         livecontainer://certificate URL, the way SideStore hands it over."""
         cert = self.signing_cert()
-        self.step("Opening LiveContainer")
+        self.step("正在打开 LiveContainer")
         if not self.give_certificate(cert):
-            raise TaskError("LiveContainer did not open. Is it installed and trusted (Settings › General › VPN & Device "
-                            "Management)?")
+            raise TaskError("LiveContainer 没打开。它装了吗、信任了吗（设置 › 通用 › VPN与设备管理）？")
         return "Sent to LiveContainer: its Settings tab shows the certificate."
 
     # --- Apple ID: App IDs, certificates ---------------------------------------------------------
@@ -1127,7 +1124,7 @@ class App:
 
     def revoke_certificate(self, serial):
         apple = self.apple()
-        self.step("Revoking the certificate")
+        self.step("正在吊销证书")
         portal_mod.Portal(apple[0], apple[1]).revoke(self.team().id, serial)
         log("certificates: revoked %s" % serial)
         return "Revoked. Apps signed with it stop opening until they are installed again."
@@ -1139,7 +1136,7 @@ class App:
             return portal_mod.DevCert(ent.cert_der, ent.key, ent.serial, "")
         apple = self.apple()
         team = self.team()
-        self.step("Loading the signing certificate")
+        self.step("正在加载签名证书")
         return install.certificate(portal_mod.Portal(apple[0], apple[1]), team.id, self.asker())
 
     def export_certificate(self):
@@ -1159,10 +1156,10 @@ class App:
         try:
             data = base64.b64decode(p12_base64.strip(), validate=True)
         except ValueError:
-            raise TaskError("That file is not a .p12.")
+            raise TaskError("这个文件不是 .p12。")
         cert, key = p12.open_p12(data, password)
         apple = self.apple()
-        self.step("Checking the certificate with Apple")
+        self.step("正在向 Apple 核对证书")
         serial = portal_mod.Portal(apple[0], apple[1]).adopt(self.team().id, cert, key)
         log("certificates: imported %s; BariStore signs with it now" % serial)
         return ("BariStore signs with this certificate now, as the device it came from does, so neither revokes the "
@@ -1177,28 +1174,28 @@ class App:
         else as StikDebug would (jit.choose)."""
         e = installed_app(bundle_id)
         if e is None:
-            raise TaskError("BariStore did not install %s." % bundle_id)
+            raise TaskError("BariStore 没有装过 %s。" % bundle_id)
         bundle_id = e.bundle_id
         chosen = script or state.settings()["jit_scripts"].get(bundle_id)
         s = self.device()
         with self.lock:
             if self.i["setup"]["devmode"] is False:
                 raise TaskError(DEVMODE_OFF)
-        self.step("Checking the developer disk image")
+        self.step("正在检查开发者磁盘镜像")
         if not jit.ddi_installed(s):
             size = jit.ddi_download_size(store.client())
             if size > 0:
-                message = ("The first time, JIT needs Apple's developer disk image: about %d MB is downloaded once."
+                message = ("第一次用 JIT 需要 Apple 的开发者磁盘镜像：要下载一次，约 %d MB。"
                            % ((size + 999999) // 1000000))
-                if self.ask("choice", "Developer disk image", message, ["Download", "Cancel"]) != "Download":
-                    raise TaskError("Cancelled: nothing was downloaded.")
+                if self.ask("choice", "Developer disk image", message, ["下载", "取消"]) != "下载":
+                    raise TaskError("已取消：什么都没下载。")
         if jit.ensure_ddi(s, store.client(), self.step):
             # The debugger service appears with the image: ask RSD again.
             self._drop_session()
             s = self.device()
         if not e.jit_read and not chosen and os.path.isfile(e.ipa_path):
             # Signed by 1.3.2 or older: its code is read once now.
-            self.step("Reading %s" % e.name)
+            self.step("正在读取 %s" % e.name)
             try:
                 found = sorted(bundle.jit_requests(e.ipa_path))
             except bundle.BundleError as err:
@@ -1217,7 +1214,7 @@ class App:
 
     def delete_app(self, bundle_id):
         s = self.device()
-        self.step("Deleting")
+        self.step("正在删除")
         services.uninstall(s, bundle_id)
         entries = install.installed()
         e = next((x for x in entries if x.bundle_id == bundle_id), None)
@@ -1250,20 +1247,20 @@ class App:
     def place_pairing(self, bundle_id):
         kind = next((e.kind for e in install.installed() if e.bundle_id == bundle_id), "")
         if not install.reads_pairing_file(kind):
-            raise TaskError("This app does not read a pairing file.")
+            raise TaskError("这个应用不读配对文件。")
         s = self.device()
         record = flow.load_record()
         if record is None:
-            raise TaskError("This device is not paired yet.")
+            raise TaskError("这台设备还没配对。")
         if not install.place_pairing_file(s, bundle_id, kind, record):
-            raise TaskError("This app does not read a pairing file.")
+            raise TaskError("这个应用不读配对文件。")
         return "The app has the pairing file now."
 
     def export_pairing(self):
         """Options › Pairing › Export: the page shares the file."""
         record = flow.load_record()
         if record is None:
-            raise TaskError("This device is not paired yet.")
+            raise TaskError("这台设备还没配对。")
         return {"name": "BariStore-Pairing.plist", "type": "application/x-plist",
                 "base64": base64.b64encode(record.remote_only_xml()).decode()}
 
@@ -1272,15 +1269,15 @@ class App:
         view): saved where the Files app shows it."""
         name = os.path.basename(name)
         if name not in ("BariStore-Pairing.plist", "BariStore-Certificate.p12"):
-            raise TaskError("Not a file BariStore exports.")
+            raise TaskError("这不是 BariStore 导出的文件。")
         try:
             data = base64.b64decode(data_base64, validate=True)
         except ValueError:
-            raise TaskError("The file was not received whole.")
+            raise TaskError("文件没收完整。")
         path = os.path.join(state.exports(), name)
         with open(path, "wb") as f:
             f.write(data)
-        return "Saved in the Files app: %s › BariStore › %s." % (ashell.app_name(), name)
+        return "已存到「文件」app：%s › BariStore › %s。" % (ashell.app_name(), name)
 
     # --- Options ------------------------------------------------------------------------------------
 
@@ -1290,18 +1287,18 @@ class App:
         with self.lock:
             udid = self.i["setup"]["udid"]
         if not udid:
-            raise TaskError("Pair this device first.")
+            raise TaskError("先给这台设备配对。")
         try:
             ent = enterprise.save(base64.b64decode(p12_base64, validate=True), password,
                                   base64.b64decode(profile_base64, validate=True), udid)
         except ValueError:
-            raise TaskError("The files were not received whole.")
+            raise TaskError("文件没收完整。")
         except enterprise.EnterpriseError as e:
             raise TaskError(str(e))
         with self.lock:
             self.i["setup"]["enterprise"] = ent.json()
-        until = time.strftime("%d %b %Y", time.localtime(ent.json()["expires"] or time.time()))
-        return "%s signs your apps until %s." % (ent.team_name, until)
+        until = time.strftime("%Y年%m月%d日", time.localtime(ent.json()["expires"] or time.time()))
+        return "%s 给你的应用签名，有效期到 %s。" % (ent.team_name, until)
 
     def stop_enterprise(self):
         enterprise.forget()
@@ -1356,7 +1353,7 @@ class App:
         except switch.SwitchError as e:
             raise TaskError(str(e))
         if not self.busy_lock.acquire(blocking=False):
-            raise TaskError("BariStore is busy with another task: try again once it ends.")
+            raise TaskError("BariStore 正在忙别的任务：等它结束再试。")
         try:
             with self.apple_lock:
                 self.apple_pair = None
@@ -1396,7 +1393,7 @@ class App:
         stored = stored_ipas()
         freed += remove_ipas(lambda p: p not in stored, self.busy())
         log("cache: cleared %d MB" % (freed // 1000000))
-        return "Freed %d MB." % ((freed + 500000) // 1000000)
+        return "已释放 %d MB。" % ((freed + 500000) // 1000000)
 
     def clear_ipas(self):
         """Options › Clear stored IPAs: the IPA each installed app was signed
@@ -1406,7 +1403,7 @@ class App:
         stored = stored_ipas()
         freed = remove_ipas(lambda p: p in stored, self.busy())
         log("cache: stored IPAs cleared, %d MB" % (freed // 1000000))
-        return "Freed %d MB." % ((freed + 500000) // 1000000)
+        return "已释放 %d MB。" % ((freed + 500000) // 1000000)
 
     def cache_sizes(self):
         stored = stored_ipas()
@@ -1435,7 +1432,7 @@ class App:
         from . import update
         version = update.download_and_replace(self.step)
         if version is None:
-            return "BariStore %s is the newest build." % VERSION
+            return "BariStore %s 已是最新版。" % VERSION
         with self.lock:
             self.i["updated"] = version
 
@@ -1446,7 +1443,7 @@ class App:
                 self.on_updated()
 
         threading.Thread(target=restart, daemon=True).start()
-        return "Updated to %s. BariStore starts again; this page reloads by itself." % version
+        return "已更新到 %s。BariStore 会重新启动，本页会自动刷新。" % version
 
 
 def device_list(apps):
@@ -1496,14 +1493,14 @@ def label_app_ids(ids, apps, entries):
     for a in ids:
         h = holder(a.identifier)
         if h and h[0] == a.identifier:
-            title, note, app = (a.name, "used by %s" % h[1], h[1]) if reused(*h) else (h[1], "", h[1])
+            title, note, app = (a.name, "被 %s 占用" % h[1], h[1]) if reused(*h) else (h[1], "", h[1])
         elif h:
             parent = app_id_name(h[0]) if reused(*h) else None
-            title, note, app = h[1], "created under the %s App ID" % parent if parent else "extension", h[1]
+            title, note, app = h[1], "在 %s 的 App ID 下创建" % parent if parent else "扩展", h[1]
         else:
             parents = [p for p in ids if a.identifier.startswith(p.identifier + ".")]
             parent = max(parents, key=lambda p: len(p.identifier)) if parents else None
-            title, note, app = a.name, "under %s" % parent.name if parent else "", ""
+            title, note, app = a.name, "在 %s 名下" % parent.name if parent else "", ""
         out.append({"identifier": a.identifier, "name": a.name, "expires": a.expires, "app": app, "title": title,
                     "note": note})
     return out
@@ -1556,7 +1553,7 @@ def stopped_task():
         return None
     log("task: %s did not finish: BariStore stopped during it" % title)
     return {"title": title, "step": "", "progress": None, "done": True, "next": None,
-            "error": "BariStore stopped before this was done. %s" % held.WHY,
+            "error": "这件事没做完 BariStore 就停了。%s" % held.WHY,
             "retry": saved.get("retry")}
 
 

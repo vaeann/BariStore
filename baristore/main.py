@@ -31,12 +31,12 @@ from .log import line as log
 
 UPDATED = 75        # main()'s answer when the store is to start again into a new build
 
-USAGE = """baristore           open the store
-baristore refresh   refresh apps
+USAGE = """baristore           打开商店
+baristore refresh   刷新应用
 baristore openjit APP [script]
-                    open an app with JIT
-baristore update    update BariStore
-baristore log       print the log
+                    用 JIT 打开一个应用
+baristore update    更新 BariStore
+baristore log       打印日志
 baristore --version"""
 
 BOLD, DIM, GREEN, RED, CYAN = "1", "2", "32", "31", "36"
@@ -63,18 +63,18 @@ def lines(text, how=None):
 # What to set once, before the first start (README and the page say the
 # same in more words).
 CHECKLIST = [
-    "Before you start:",
+    "开始之前：",
     "",
-    "1. Developer Mode: On",
-    "   Settings › Privacy & Security",
-    "2. LocalDevVPN: Connect, on Wi-Fi",
-    "3. Local Network: Allow",
-    "   (when a-Shell asks)",
-    "4. Keep a-Shell open while",
-    "   BariStore works. Pairing, JIT",
-    "   and LiveContainer installs",
-    "   keep it running with a",
-    "   Picture in Picture.",
+    "1. 开发者模式：开",
+    "   设置 › 隐私与安全性",
+    "2. LocalDevVPN：连上，并连着 Wi-Fi",
+    "3. 本地网络：允许",
+    "   （a-Shell 问的时候）",
+    "4. BariStore 干活时，",
+    "   别关 a-Shell。配对、JIT",
+    "   和装到 LiveContainer",
+    "   都靠画中画",
+    "   保持运行。",
 ]
 
 
@@ -95,7 +95,7 @@ def first_start():
     for i, line in enumerate(CHECKLIST):
         say(style(BOLD + ";" + CYAN, line) if i == 0 else line)
     say()
-    say(style(BOLD, "Press Return to open the store."))
+    say(style(BOLD, "按回车打开商店。"))
     read_line()
     try:
         state.write_private(seen, b"")
@@ -120,14 +120,14 @@ def local_network_first():
     if _ask_local_network(wifi):
         return
     say(style(BOLD + ";" + CYAN, "Local Network"))
-    lines("Pairing needs it: tap Allow, or turn it on in Settings › Privacy & Security › Local Network.")
+    lines("配对需要这个权限：点「允许」，或者去「设置 › 隐私与安全性 › 本地网络」打开。")
     say()
-    say(style(BOLD, "Then press Return."))
+    say(style(BOLD, "然后按回车。"))
     read_line()
     if _ask_local_network(wifi):
         log("pair: Local Network allowed")
     else:
-        say(style(RED, "✗ Still off: pairing cannot work."))
+        say(style(RED, "✗ 还是关着：配对没法进行。"))
     say()
 
 
@@ -205,7 +205,7 @@ def free_port(saved):
 
 def show_page(url):
     if not ashell.show_page(url):
-        say("Open this address in a browser:")
+        say("在浏览器里打开这个地址：")
         say(url)
 
 
@@ -242,14 +242,14 @@ def main(argv, restarted=False, kept=None):
         return open_jit(argv[1], argv[2] if len(argv) > 2 else None, there)
     if command == "update":
         if there:
-            say(style(BOLD, "BariStore is running:"))
-            say("it updates itself now.")
+            say(style(BOLD, "BariStore 正在运行："))
+            say("它现在会自己更新。")
             there.ask("api/action", {"action": "update"})
             show_page(there.url())
             return 0
         return update()
     if there and not restarted:
-        say(style(BOLD, "BariStore is already running."))
+        say(style(BOLD, "BariStore 已经在运行。"))
         show_page(there.url())
         return 0
     return serve(running, restarted, {} if kept is None else kept)
@@ -264,18 +264,18 @@ def open_jit(name, script, there):
     from .device import jit
     e = app_mod.installed_app(name)
     if e is None:
-        say("Can't open %s with JIT: BariStore did not install it." % name)
+        say("没法用 JIT 打开 %s：不是 BariStore 装的。" % name)
         return 1
     if script is not None and script not in jit.SCRIPTS:
         say(USAGE)
         return 1
-    failing = "Can't open %s with JIT" % e.name
+    failing = "没法用 JIT 打开 %s" % e.name
     if there:
         return follow_there(there, {"action": "jit", "bundle_id": e.bundle_id, "name": e.name, "script": script or ""},
                             failing)
     held.start()
     store = app_mod.App()
-    store.spawn("JIT for %s" % e.name, None, lambda a: a.enable_jit(e.bundle_id, script))
+    store.spawn("给 %s 开 JIT" % e.name, None, lambda a: a.enable_jit(e.bundle_id, script))
     code = follow_here(store, failing)
     for t in jit.serving():
         t.join()
@@ -290,10 +290,10 @@ def update():
         say(style(RED, "✗ %s" % e))
         return 1
     if version is None:
-        say("BariStore %s is the newest." % VERSION)
+        say("BariStore %s 已是最新版。" % VERSION)
     else:
-        say(style(GREEN, "✓") + " " + style(BOLD, "Updated to %s." % version))
-        say("Type baristore to open it.")
+        say(style(GREEN, "✓") + " " + style(BOLD, "已更新到 %s。" % version))
+        say("输入 baristore 打开它。")
     return 0
 
 
@@ -307,12 +307,12 @@ def ended(task, failing, asked=None):
     went well."""
     error = task.get("error") or ""
     if asked:
-        say("%s: %s needs an answer on BariStore's page. Open BariStore and try there." % (failing, asked))
+        say("%s：%s 需要在 BariStore 页面上回答。打开 BariStore 在那边试。" % (failing, asked))
     elif error:
         error = one_line(error)
         say("%s: %s" % (failing, error[:1].lower() + error[1:]))
     else:
-        say(one_line(task.get("step") or "Done."))
+        say(one_line(task.get("step") or "完成。"))
     return not error and not asked
 
 
@@ -326,7 +326,7 @@ def follow_here(store, failing):
         snapshot = store.snapshot()
         q = snapshot.get("question")
         if q:
-            asked = q.get("title") or "A question"
+            asked = q.get("title") or "有个问题"
             store.answer(q["id"], None)
         task = snapshot.get("task")
         if task and task.get("done"):
@@ -337,10 +337,10 @@ def follow_there(r, request, failing):
     """A task of the running store: started there, its answer here; its page
     shows a question it asks."""
     if (r.ask("api/ping") or {}).get("busy"):
-        say("%s: BariStore is busy with another task." % failing)
+        say("%s：BariStore 正在忙别的任务。" % failing)
         return 1
     if (r.ask("api/action", request, timeout=8) or {}).get("ok") is not True:
-        say("%s: BariStore did not answer." % failing)
+        say("%s：BariStore 没应答。" % failing)
         return 1
     lost, asked = 0, False
     while True:
@@ -349,7 +349,7 @@ def follow_there(r, request, failing):
         if snapshot is None:
             lost += 1
             if lost == 10:
-                say("%s: BariStore stopped answering." % failing)
+                say("%s：BariStore 不应答了。" % failing)
                 return 1
             continue
         lost = 0
@@ -369,13 +369,13 @@ def refresh():
     log("baristore %s refreshing all apps, without the page" % VERSION)
     held.start()
     store = app.App()
-    store.spawn("Refreshing all apps", None, lambda a: a.refresh_all())
-    return follow_here(store, "Can't refresh")
+    store.spawn("正在刷新所有应用", None, lambda a: a.refresh_all())
+    return follow_here(store, "没法刷新")
 
 
 def refresh_there(r):
     """`baristore refresh` while a store runs: that store refreshes."""
-    return follow_there(r, {"action": "refresh_all"}, "Can't refresh")
+    return follow_there(r, {"action": "refresh_all"}, "没法刷新")
 
 
 def read_lines(lines):
@@ -409,16 +409,16 @@ def serve(saved, restarted, kept):
     try:
         server.start()
     except OSError as e:
-        say("Cannot serve the page on port %d: %s" % (port, e))
+        say("没法在 %d 端口提供页面：%s" % (port, e))
         return 1
     running.save()
     threading.Thread(target=server.watch, daemon=True, name="watch").start()
     log("baristore %s %s on port %d" % (VERSION, "started again" if restarted else "starting", port))
     if not restarted:
         show_page(running.url())
-        say(style(GREEN, "▶") + " " + style(BOLD, "BariStore runs in this window."))
-        say(style(DIM, "Type quit to close it, log for"))
-        say(style(DIM, "its log."))
+        say(style(GREEN, "▶") + " " + style(BOLD, "BariStore 在这个窗口里运行。"))
+        say(style(DIM, "输入 quit 关掉它，输入 log 看"))
+        say(style(DIM, "它的日志。"))
     store.refresh_catalog()
 
     typed = kept.get("lines")
@@ -450,15 +450,15 @@ def serve(saved, restarted, kept):
                 from . import doctor
                 say(doctor.report(store, False))
             else:
-                lines("BariStore runs here: quit closes it, log prints its log.")
+                lines("BariStore 在这里运行：quit 关掉它，log 打印它的日志。")
     except KeyboardInterrupt:
         event = "quit"
     server.stop()
     store._drop_session()
     held.stop()
     if event == "updated":
-        say(style(GREEN, "✓") + " BariStore updated; starting it.")
+        say(style(GREEN, "✓") + " BariStore 已更新；正在启动。")
         return UPDATED
     log("quit")
-    say("BariStore closed. Type baristore to open it again.")
+    say("BariStore 已关。输入 baristore 再打开。")
     return 0

@@ -21,9 +21,8 @@ ENCRYPTED_DATA = "1.2.840.113549.1.7.6"
 KEY_BAG = "1.2.840.113549.1.12.10.1.1"
 SHROUDED_KEY_BAG = "1.2.840.113549.1.12.10.1.2"
 CERT_BAG = "1.2.840.113549.1.12.10.1.3"
-OLD_ENCRYPTION = ("This .p12 uses an older encryption BariStore cannot open. Export the certificate from BariStore "
-                  "(Options › Apple ID › Certificates › Export) and import that file.")
-NOT_P12 = "not a .p12 file BariStore can read"
+OLD_ENCRYPTION = ("这个 .p12 用的是旧加密，BariStore 打不开。从 BariStore 导出证书（设置 › Apple ID › 证书 › 导出），再导入那个文件。")
+NOT_P12 = "不是 BariStore 能读的 .p12 文件"
 
 
 class P12Error(Exception):
@@ -140,7 +139,7 @@ def _decrypt(alg, data, password):
     try:
         return crypto.pkcs7_unpad(crypto.aes_cbc(key, enc[1].content, data, False))
     except ValueError:
-        raise P12Error("Wrong password.")
+        raise P12Error("密码不对。")
 
 
 def _data_content(info):
@@ -199,16 +198,16 @@ def _open(p12, password):
                     raise P12Error(NOT_P12)
                 keys.append(_decrypt(shrouded[0], shrouded[1].content, password))
     if not keys:
-        raise P12Error("The .p12 holds no private key.")
+        raise P12Error("这个 .p12 里没有私钥。")
     try:
         key = crypto.rsa_from_der(keys[0])
         public = crypto.rsa_public_pkcs1(key)
     except Exception:
-        raise P12Error("Wrong password, or not an RSA key.")
+        raise P12Error("密码不对，或者不是 RSA 密钥。")
     for c in certs:
         try:
             if public in der.cert_info(c).spki:
                 return c, key
         except ValueError:
             pass
-    raise P12Error("The .p12 holds no certificate for its key.")
+    raise P12Error("这个 .p12 里没有和它的密钥配套的证书。")

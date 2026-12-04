@@ -81,24 +81,24 @@ def save(p12_data, password, profile, udid):
     try:
         cert, key = p12.open_p12(p12_data, password)
     except p12.P12Error as e:
-        raise EnterpriseError("The .p12 does not open with that password (%s)." % e)
+        raise EnterpriseError("这个 .p12 用这个密码打不开（%s）。" % e)
     try:
         ent = Enterprise(cert, key, profile)
     except (ValueError, bundle.BundleError) as e:
-        raise EnterpriseError("That is not a provisioning profile (%s)." % e)
+        raise EnterpriseError("这不是描述文件（%s）。" % e)
     listed = ent.plist.get("DeveloperCertificates")
     if not isinstance(listed, list) or not any(bytes(c) == cert for c in listed if isinstance(c, (bytes, bytearray))):
-        raise EnterpriseError("The profile was not made for this certificate.")
+        raise EnterpriseError("这个描述文件不是给这个证书做的。")
     now = time.time()
     if ent.expires and ent.expires < now:
-        raise EnterpriseError("The profile has expired.")
+        raise EnterpriseError("描述文件过期了。")
     if ent.info.not_after and ent.info.not_after < now:
-        raise EnterpriseError("The certificate has expired.")
+        raise EnterpriseError("证书过期了。")
     devices = ent.plist.get("ProvisionedDevices")
     if ent.plist.get("ProvisionsAllDevices") is not True and not (isinstance(devices, list) and udid in devices):
-        raise EnterpriseError("The profile does not include this device.")
+        raise EnterpriseError("描述文件不包含这台设备。")
     if not ent.team:
-        raise EnterpriseError("The profile names no team.")
+        raise EnterpriseError("描述文件里没有团队。")
     os.makedirs(state.path(DIR), exist_ok=True)
     state.write_private(_path("cert.der"), cert)
     state.write_private(_path("key.der"), crypto.rsa_to_der(key))
@@ -123,14 +123,14 @@ def prepare_and_sign(ent, ipa_path, opts, previous, status, progress):
     as Feather and zsign sign (1.3.2 gave every app its identifier: each
     install replaced the last app)."""
     from . import install
-    status("Reading the app")
+    status("正在读取应用")
     shown = [-1]
 
     def reading(done, total):
         pct = done * 100 // max(total, 1)
         if pct != shown[0]:
             shown[0] = pct
-            progress("Reading the app", pct)
+            progress("正在读取应用", pct)
 
     ipa = bundle.Ipa(ipa_path, reading)
     if opts.remove_extensions:
@@ -145,7 +145,7 @@ def prepare_and_sign(ent, ipa_path, opts, previous, status, progress):
         try:
             bundle.replace_icon(ipa, main, picture)
         except ValueError as e:
-            raise install.InstallError("the icon cannot be used: %s" % e)
+            raise install.InstallError("这个图标用不了：%s" % e)
     apps = sorted((b for b in ipa.bundles() if b.kind != bundle.FRAMEWORK), key=lambda b: b.depth())
     prefix = "" if ent.one_app() else ent.app_id[:-1]
     kept = previous and (previous[1].get(main.dir) or previous[0])
@@ -163,12 +163,12 @@ def prepare_and_sign(ent, ipa_path, opts, previous, status, progress):
         log("enterprise: the certificate's issuer is no Apple CA BariStore knows; signing without a chain")
         chain = []
     plan = bundle.Plan(codesign.Identity(ent.cert_der, chain, ent.key, ent.team, ent.name), plan_bundles, {}, [])
-    status("Signing")
+    status("正在签名")
     started = time.monotonic()
     kind = "" if opts.copy else install.kind_for(main.id, install.has_sidestore_framework(ipa))
     packing = bundle.sign(ipa, plan, install.signed_path(),
-                          lambda n, t: progress("Signing %d of %d" % (n, t), n * 100 // max(t, 1)))
-    status("Packing the app")
+                          lambda n, t: progress("正在签名第 %d 个，共 %d 个" % (n, t), n * 100 // max(t, 1)))
+    status("正在打包应用")
     size = ipa.write(packing)
     log("install: signed with the enterprise certificate and packed in %.1f s" % (time.monotonic() - started))
     memory = ent.entitlements.get(install.INCREASED_MEMORY) is True

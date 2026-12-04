@@ -162,10 +162,10 @@ def _fetch(client, name):
         r = client.get("%s/%s" % (DDI_BASE, name), timeout=900)
         if not r.ok:
             r.read()
-            raise JitError("disk image download failed: HTTP %d" % r.status)
+            raise JitError("磁盘镜像下载失败：HTTP %d" % r.status)
         data = r.read()
     except http.HttpError as e:
-        raise JitError("disk image download failed: %s" % e) from e
+        raise JitError("磁盘镜像下载失败：%s" % e) from e
     tmp = path + ".part"
     with open(tmp, "wb") as f:
         f.write(data)
@@ -174,7 +174,7 @@ def _fetch(client, name):
 
 
 def _ddi_files(client, progress):
-    progress("Downloading the developer disk image")
+    progress("正在下载开发者磁盘镜像")
     identity = cryptex_identity(plistlib.loads(_fetch(client, "BuildManifest.plist")))
     payloads = []
     for key in PAYLOADS:
@@ -239,7 +239,7 @@ def ensure_ddi(session, client, progress):
     if ddi_installed(session):
         return False
     identity, payloads = _ddi_files(client, progress)
-    progress("Asking Apple to sign the disk image for this device")
+    progress("正在让 Apple 给这台设备的磁盘镜像签名")
     chip = cryptexd(session, "read-personalization-id", {})
     if not isinstance(chip, dict):
         raise JitError("cryptexd sent no personalization identifiers")
@@ -252,7 +252,7 @@ def ensure_ddi(session, client, progress):
     if 2 + n > len(blob):
         raise JitError("cryptexd sent a malformed nonce")
     ticket = cryptex_ticket(client, identity, chip, blob[2:2 + n])
-    progress("Installing the developer disk image")
+    progress("正在安装开发者磁盘镜像")
 
     def need(k):
         if k not in identity:
@@ -304,7 +304,7 @@ def launch(session, bundle_id, stopped):
         conn.close()
     output = _d(reply, "CoreDevice.output")
     if not isinstance(output, dict):
-        raise JitError("the device did not launch the app: %r" % (_d(reply, "CoreDevice.error"),))
+        raise JitError("设备没启动这个应用：%r" % (_d(reply, "CoreDevice.error"),))
     pid = _d(output, "processToken", "processIdentifier")
     if not isinstance(pid, int):
         raise JitError("the launch answer has no process id")
@@ -609,15 +609,15 @@ def enable(session, open_own, bundle_id, name, progress, script):
     served = script != DETACH
     own = None
     if served:
-        progress("Connecting for %s" % name)
+        progress("正在为 %s 连接" % name)
         own = open_own()
     try:
-        progress("Starting %s" % name)
+        progress("正在启动 %s" % name)
         # An app that is only attached and detached starts running: one started
         # stopped stayed frozen after the detach (owner: JITProbe hung).
         pid = launch(own or session, bundle_id, served)
         log("jit: %s launched as pid %d" % (bundle_id, pid))
-        progress("Attaching the debugger")
+        progress("正在挂上调试器")
         conn = (own or session).connect((DEBUG_PROXY,))
     except BaseException:
         if own is not None:
@@ -632,9 +632,9 @@ def enable(session, open_own, bundle_id, name, progress, script):
                 gdb.ack = False
             attach = gdb.command("vAttach;%x" % pid)
         except TimeoutError:
-            raise JitError("debugserver did not answer")
+            raise JitError("debugserver 没应答")
         if attach.startswith("E"):
-            raise JitError("debugserver could not attach (%s)." % attach)
+            raise JitError("debugserver 挂不上（%s）。" % attach)
         if not served:
             # All JIT takes without TXM (StikDebug runs no script there): the
             # app is marked as debugged and makes its pages itself.
@@ -642,7 +642,7 @@ def enable(session, open_own, bundle_id, name, progress, script):
                 gdb.command("D")
             except (TimeoutError, OSError):
                 pass
-            return "%s started with JIT." % name
+            return "%s 已带 JIT 启动。" % name
         t = threading.Thread(target=_serve_on, args=(own, gdb, conn, script, name), daemon=True,
                              name="jit-%s" % bundle_id)
         with _serving_lock:
@@ -654,4 +654,4 @@ def enable(session, open_own, bundle_id, name, progress, script):
             conn.close()
             if own is not None:
                 own.close()
-    return "%s started with JIT. Keep %s open in the background." % (name, ashell.app_name())
+    return "%s 已带 JIT 启动。让 %s 在后台开着。" % (name, ashell.app_name())

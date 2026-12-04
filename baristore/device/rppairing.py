@@ -14,7 +14,7 @@ WIRE_VERSION = 19
 
 
 class NotPaired(Exception):
-    """The device no longer knows this host: pair again."""
+    """设备不认识这台主机了：重新配对。"""
 
     def __str__(self):
         return "this device no longer accepts BariStore's pairing; pair again"
@@ -118,11 +118,11 @@ class Control:
         try:
             sock = socket.create_connection((host, port), timeout=8)
         except socket.timeout:
-            raise VerifyError("%s:%d did not answer (is LocalDevVPN connected?)" % (host, port))
+            raise VerifyError("%s:%d 没应答（LocalDevVPN 连了吗？）" % (host, port))
         except ConnectionRefusedError:
             raise Refused("%s:%d refused" % (host, port))
         except OSError as e:
-            raise VerifyError("%s:%d: %s (is LocalDevVPN connected?)" % (host, port, e.strerror or e))
+            raise VerifyError("%s:%d：%s（LocalDevVPN 连了吗？）" % (host, port, e.strerror or e))
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         sock.settimeout(30)
         c = cls(sock)

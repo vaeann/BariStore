@@ -20,7 +20,7 @@ WAIT_FOR_DEVICE = 10 * 60
 # The first sends happen with a-Shell in front (the tap on Pair), where iOS
 # asks for Local Network access; nothing sent by then means it was refused.
 LOCAL_NETWORK_WAIT = 20
-CANCELLED = "Pairing cancelled."
+CANCELLED = "配对已取消。"
 LOCAL_NETWORK = "%s may not use the local network: turn it on in Settings › Privacy & Security › Local Network." % \
     ashell.app_name()
 
@@ -94,13 +94,13 @@ def run(on_event, cancelled=None):
                     w.last_error for w in ann.ways if w.last_error))
                 raise Failed(LOCAL_NETWORK)
             if waited > WAIT_FOR_DEVICE and ann.state == "announcing":
-                raise Failed("Settings did not connect within 10 minutes")
+                raise Failed("设置 10 分钟内没连上")
         if ann.state == "paired" and ann.record:
             state.write_private(record_path(), ann.record.to_xml())
             on_event("paired", ann.record.peer.name)
             return ann.record
         if seen["wrong"] >= TRIES:
-            raise Failed("Pairing failed after three tries")
+            raise Failed("配对试了三次都失败了")
         raise Failed(_why(ann.error) if ann.error else "pairing stopped")
     finally:
         ann.stop()
@@ -108,5 +108,5 @@ def run(on_event, cancelled=None):
 
 def _why(error):
     if "Wi-Fi" in error:
-        return "Pairing needs Wi-Fi: join Wi-Fi and try again."
+        return "配对需要 Wi-Fi：连上 Wi-Fi 再试。"
     return error

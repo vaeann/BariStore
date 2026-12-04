@@ -30,7 +30,7 @@ LIVECONTAINER_SIDESTORE = "livecontainer+sidestore"   # SideStore's files inside
 STIKDEBUG = "stikdebug"                       # reads the pairing file
 
 INCREASED_MEMORY = "com.apple.developer.kernel.increased-memory-limit"
-IMPORT_INSTEAD = "Import that device's certificate instead"
+IMPORT_INSTEAD = "改用导入那台设备的证书"
 
 
 class InstallError(Exception):
@@ -125,10 +125,10 @@ def custom_identifier(typed, team):
     ok = "." in i and not i.startswith(".") and not i.endswith(".") and ".." not in i and \
         all(c.isascii() and (c.isalnum() or c in ".-") for c in i)
     if not ok:
-        raise InstallError("A custom App ID looks like com.example.app: letters, digits, '-' and dots.")
+        raise InstallError("自定义 App ID 长得像 com.example.app：字母、数字、「-」和点。")
     full = new_identifier(i, team)
     if len(full) > 155:
-        raise InstallError("That App ID is too long.")
+        raise InstallError("这个 App ID 太长了。")
     return full
 
 
@@ -204,7 +204,7 @@ def livecontainer_group(team):
     share (LCSharedUtils.appGroupID): SideStore's for LiveContainer+SideStore."""
     lc = next((e for e in installed() if e.kind in (LIVECONTAINER, LIVECONTAINER_SIDESTORE)), None)
     if lc is None:
-        raise InstallError("Install LiveContainer first: its copies share its apps.")
+        raise InstallError("先装 LiveContainer：它的副本共用它的应用。")
     if lc.kind == LIVECONTAINER_SIDESTORE:
         return "group.com.SideStore.SideStore.%s" % team
     return "group.com.kdt.livecontainer.%s" % team
@@ -321,27 +321,26 @@ def fit_app_ids(ctx, apps, main, ids, sh, status):
     wants_extensions = ctx.reuse.extensions and len(apps) > 1
     if missing() <= left and not wants_extensions:
         return
-    status("Looking for App IDs to reuse")
+    status("正在找可复用的 App ID")
     in_use = lambda i: any(i == d or i.startswith(d + ".") for d in sh.on_device)
     taken = set(ids.values())
     free = [a for a in existing if not in_use(a.identifier) and a.identifier not in taken]
     nxt = min((a.expires for a in existing if a.expires > 0), default=None)
 
     def out_of_ids():
-        when = " The next one frees up on %s." % date(nxt) if nxt else ""
-        return InstallError("Not enough App IDs: this app needs %d, %d of %d are left.%s Remove extensions needs "
-                            "fewer." % (missing(), left, portal_mod.FREE_APP_IDS, when))
+        when = " 下一个要到 %s 才空出来。" % date(nxt) if nxt else ""
+        return InstallError("App ID 不够：这个应用需要 %d 个，还剩 %d 个（共 %d 个）。%s 打开「移除扩展」需要的更少。" % (missing(), left, portal_mod.FREE_APP_IDS, when))
 
     if missing() > left and not known(ids[main.dir]):
         if not free:
             raise out_of_ids()
         # Ask which App ID of an app that is gone the new one takes.
         labels = ["%s (%s)" % (a.name, a.identifier) for a in free]
-        message = ("This app needs %d new App IDs; %d of %d are left. Reuse one of an app not on this device:"
+        message = ("这个应用需要 %d 个新 App ID；还剩 %d 个（共 %d 个）。复用一个不在这台设备上的应用的："
                    % (missing(), left, portal_mod.FREE_APP_IDS))
-        pick = ctx.ask("Not enough App IDs", message, labels + ["Cancel"])
+        pick = ctx.ask("App ID 不够了", message, labels + ["取消"])
         if pick not in labels:
-            raise InstallError("Cancelled")
+            raise InstallError("已取消")
         chosen = free.pop(labels.index(pick))
         log("install: reusing App ID %s for %s" % (chosen.identifier, main.name))
         ids.clear()
@@ -371,22 +370,19 @@ def certificate(portal, team, ask):
         if e.code != portal_mod.CERTS_FULL:
             raise
     certs = portal.certificate_list(team)
-    labels = ["Revoke %s%s (%s)" % (c.name, ", until %s" % date(c.expires) if c.expires else "", c.serial[-6:])
+    labels = ["吊销 %s%s（%s）" % (c.name, ", until %s" % date(c.expires) if c.expires else "", c.serial[-6:])
               for c in certs]
     another = any(c.name == portal_mod.MACHINE_NAME for c in certs)
-    options = labels + ([IMPORT_INSTEAD] if another else []) + ["Cancel"]
+    options = labels + ([IMPORT_INSTEAD] if another else []) + ["取消"]
     if another:
-        message = ("No room for another certificate. BariStore's is another device's: revoking it stops that "
-                   "device's apps. To share it, export it there (Certificates › Export) and import it here.")
+        message = ("没有新证书的位置了。BariStore 的证书是另一台设备的：吊销它，那台设备的应用就打不开了。想共用，在那台设备上导出（证书 › 导出），再导入到这里。")
     else:
-        message = ("Your Apple ID has %d certificates, the most Apple allows. Revoke one? Its apps stop opening "
-                   "until installed again." % len(certs))
-    pick = ask("No room for a certificate", message, options)
+        message = ("你的 Apple ID 有 %d 张证书，是 Apple 允许的上限了。吊销一张？用它签的应用要重装才打得开。" % len(certs))
+    pick = ask("证书没位置了", message, options)
     if pick == IMPORT_INSTEAD:
-        raise InstallError("Nothing was revoked. Export the certificate on the other device and import it here "
-                           "(Options › Apple ID › Certificates).")
+        raise InstallError("没有吊销任何证书。在另一台设备上导出证书，再导入到这里（设置 › Apple ID › 证书）。")
     if pick not in labels:
-        raise InstallError("Cancelled: no certificate was revoked.")
+        raise InstallError("已取消：没有吊销任何证书。")
     c = certs[labels.index(pick)]
     log("install: revoking certificate %s (%s)" % (c.serial, c.name))
     portal.revoke(team, c.serial)
@@ -446,14 +442,14 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
         holder[0] = shared(portal, team, ctx.udid, ctx.device_name, ctx.session, ctx.ask)
     sh = holder[0]
     started = time.monotonic()
-    status("Reading the app")
+    status("正在读取应用")
     shown = [-1]
 
     def reading(done, total):
         pct = done * 100 // max(total, 1)
         if pct != shown[0]:
             shown[0] = pct
-            progress("Reading the app", pct)
+            progress("正在读取应用", pct)
 
     ipa = bundle.Ipa(ipa_path, reading)
     log("install: read in %.1f s" % (time.monotonic() - started))
@@ -469,7 +465,7 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
         try:
             bundle.replace_icon(ipa, main, picture)
         except ValueError as e:
-            raise InstallError("the icon cannot be used: %s" % e)
+            raise InstallError("这个图标用不了：%s" % e)
     bundles = ipa.bundles()
     apps = sorted((b for b in bundles if b.kind != bundle.FRAMEWORK), key=lambda b: b.depth())
     if ctx.previous:
@@ -495,16 +491,14 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
         new_id = ids[b.dir]
         found = next((a for a in sh.app_ids if a.identifier == new_id), None)
         if found is None:
-            status("New App ID for %s" % b.name)
+            status("给 %s 的新 App ID" % b.name)
             try:
                 found = portal.add_app_id(team, new_id, b.name)
             except portal_mod.PortalError as e:
                 if e.code == 9401 or "maximum" in e.message:
-                    raise InstallError("Apple has no App ID left for %s (%s). Turning on Remove extensions needs "
-                                       "fewer." % (b.name, e))
+                    raise InstallError("Apple 没有给 %s 剩下的 App ID 了（%s）。打开「移除扩展」需要的更少。" % (b.name, e))
                 if ctx.reuse.pick and b.dir == main.dir:
-                    raise InstallError("Apple refused the App ID %s (%s). An App ID belongs to one developer "
-                                       "everywhere: choose another." % (new_id, e))
+                    raise InstallError("Apple 拒绝了 App ID %s（%s）。一个 App ID 到处都只属于一个开发者：换一个。" % (new_id, e))
                 raise
             log("install: new App ID %s for %s" % (found.identifier, b.name))
             sh.app_ids.append(found)
@@ -539,7 +533,7 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
             expires = until if expires is None else min(expires, until)
         entitlements = p.get("Entitlements")
         if not isinstance(entitlements, dict):
-            raise InstallError("the profile has no entitlements")
+            raise InstallError("描述文件里没有权限")
         entitlements = dict(entitlements)
         if b.dir == main.dir:
             increased_memory = entitlements.get(INCREASED_MEMORY) is True
@@ -551,13 +545,13 @@ def prepare_and_sign(ctx, holder, ipa_path, opts, status, progress):
     add_files = alt_certificate(bundles, main, cert, ctx.udid, info_edits)
     plan = bundle.Plan(codesign.Identity(cert.der, chain_for(leaf_info), cert.key, team, common_name),
                        plan_bundles, info_edits, add_files)
-    status("Signing")
+    status("正在签名")
     started = time.monotonic()
     kind = "" if opts.copy else kind_for(main.id, has_sidestore_framework(ipa))
     packing = bundle.sign(ipa, plan, signed_path(),
                           lambda n, t: progress("Signing %d of %d" % (n, t), n * 100 // max(t, 1)))
     log("install: signed in %.1f s" % (time.monotonic() - started))
-    status("Packing the app")
+    status("正在打包应用")
     size = ipa.write(packing)
     log("install: signed and packed in %.1f s" % (time.monotonic() - started))
     return Prepared(signed_path(), size, ids[main.dir], expires or 0, main.version, ids, increased_memory, kind,
@@ -613,14 +607,14 @@ def refresh_profiles(portal, team, session, entries, sh, status):
     plans = []
     for e in entries:
         if not signed_with(e, cert, team):
-            plans.append("it is signed with another certificate")
+            plans.append("它是用另一张证书签的")
             continue
         wanted_ids = list(e.ids.values()) or [e.bundle_id]
         apps = []
         for i in wanted_ids:
             a = next((x for x in existing if x.identifier == i), None)
             if a is None:
-                apps = "its App ID %s expired and is registered again" % i
+                apps = "它的 App ID %s 过期了，重新注册了" % i
                 break
             apps.append(a)
         plans.append(apps)
@@ -636,12 +630,12 @@ def refresh_profiles(portal, team, session, entries, sh, status):
         except (portal_mod.PortalError, bundle.BundleError) as e:
             return None, str(e)
         if not any(c == cert.der for c in p.get("DeveloperCertificates") or []):
-            return None, "the new profile does not list the app's certificate"
+            return None, "新描述文件里没有这个应用的证书"
         return (profile, _unix(p.get("ExpirationDate"))), None
 
     with ThreadPoolExecutor(min(len(wanted), 8)) as pool:
         profiles = dict(zip(wanted, pool.map(fetch, wanted.values())))
-    status("Installing the new profiles")
+    status("正在安装新描述文件")
     done = {}
     out = []
     for plan in plans:

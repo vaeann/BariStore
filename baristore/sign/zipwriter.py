@@ -49,7 +49,7 @@ class _NewEntry:
         self.csize += len(out)
         self.w.f.write(out)
         if self.usize >= _MAX32 or self.csize >= _MAX32:
-            raise ValueError("%s is too big for one zip entry" % self.rec.name.decode("utf-8", "replace"))
+            raise ValueError("%s 太大，一个 zip 条目放不下" % self.rec.name.decode("utf-8", "replace"))
         end = self.w.f.tell()
         self.w.f.seek(self.header_at + 14)
         self.w.f.write(struct.pack("<III", self.crc, self.csize, self.usize))
@@ -104,11 +104,11 @@ class ZipWriter:
         """Copies `info`'s entry from `source` (the original archive's file,
         opened for reading) without inflating it."""
         if info.flag_bits & 1:
-            raise ValueError("%s is encrypted" % info.filename)
+            raise ValueError("%s 是加密的" % info.filename)
         source.seek(info.header_offset)
         head = source.read(30)
         if len(head) != 30 or struct.unpack_from("<I", head)[0] != _LOCAL:
-            raise ValueError("bad local header for %s" % info.filename)
+            raise ValueError("%s 的本地头不对" % info.filename)
         name_len, extra_len = struct.unpack_from("<HH", head, 26)
         source.seek(info.header_offset + 30 + name_len + extra_len)
         raw, flags = self._name(info.filename)
@@ -122,7 +122,7 @@ class ZipWriter:
         while left:
             piece = source.read(min(left, 1 << 20))
             if not piece:
-                raise ValueError("%s ends early in the archive" % info.filename)
+                raise ValueError("%s 在压缩包里提前结束了" % info.filename)
             self.f.write(piece)
             left -= len(piece)
         self.records.append(rec)

@@ -83,7 +83,7 @@ def archive(path):
     try:
         return zipfile.ZipFile(path)
     except (zipfile.BadZipFile, OSError, ValueError):
-        raise BundleError("This file is not an IPA.")
+        raise BundleError("这个文件不是 IPA。")
 
 
 def _mode(info):
@@ -136,13 +136,13 @@ def peek(path):
         extensions, removable = extension_counts(file_names)
         name = _main_info_name(file_names)
         if name is None:
-            raise BundleError("This IPA has no app in Payload/.")
+            raise BundleError("这个 IPA 的 Payload/ 里没有应用。")
         info = _plist(z.read(name))
     if info is None:
         raise BundleError("The app's Info.plist cannot be read.")
     text = lambda k: info.get(k) if isinstance(info.get(k), str) else ""
     if not text("CFBundleIdentifier"):
-        raise BundleError("The app has no bundle identifier.")
+        raise BundleError("这个应用没有 bundle id。")
     shown = text("CFBundleDisplayName") or text("CFBundleName") or text("CFBundleExecutable")
     return Peek(shown, text("CFBundleIdentifier"), text("CFBundleShortVersionString"), extensions, removable)
 
@@ -156,7 +156,7 @@ def jit_requests(path):
     with archive(path) as z:
         info_name = _main_info_name(z.namelist())
         if info_name is None:
-            raise BundleError("This IPA has no app in Payload/.")
+            raise BundleError("这个 IPA 的 Payload/ 里没有应用。")
         info = _plist(z.read(info_name)) or {}
         exe = info.get("CFBundleExecutable")
         try:
@@ -205,7 +205,7 @@ def icon(path):
         infos = z.infolist()
         info_name = _main_info_name([i.filename for i in infos])
         if info_name is None:
-            raise BundleError("This IPA has no app in Payload/.")
+            raise BundleError("这个 IPA 的 Payload/ 里没有应用。")
         d = info_name[:-len("Info.plist")]
         with z.open(info_name) as f:
             info = _plist(f.read(1 << 20)) or {}
@@ -232,7 +232,7 @@ def icon(path):
         guessed = [i for i in pngs if leaf(i).startswith(("AppIcon", "Icon"))]
         pick = max(named or guessed, key=lambda i: i.file_size, default=None)
         if pick is None:
-            raise BundleError("no icon file in the app")
+            raise BundleError("应用里没有图标文件")
         return z.read(pick)
 
 
@@ -241,10 +241,10 @@ def profile_plist(profile):
     start = profile.find(b"<?xml")
     end = profile.rfind(b"</plist>")
     if start < 0 or end < 0:
-        raise BundleError("profile has no plist")
+        raise BundleError("描述文件里没有 plist")
     d = _plist(profile[start:end + 8])
     if d is None:
-        raise BundleError("profile plist is not a dictionary")
+        raise BundleError("描述文件的 plist 不是字典")
     return d
 
 
@@ -306,7 +306,7 @@ class Ipa:
                     continue
                 name = info.filename
                 if name.startswith("/") or ".." in name.split("/"):
-                    raise BundleError("unsafe path in IPA: %s" % name)
+                    raise BundleError("IPA 里有不安全的路径：%s" % name)
                 infos.append(info)
                 self.order.append(name)
             total = sum(i.compress_size for i in infos) or 1
@@ -366,7 +366,7 @@ class Ipa:
                               text("CFBundleDisplayName") or text("CFBundleName") or executable,
                               text("CFBundleShortVersionString"), executable, info))
         if not any(b.kind == APP and b.dir.startswith("Payload/") and b.depth() == 1 for b in out):
-            raise BundleError("no app found in Payload/")
+            raise BundleError("Payload/ 里没找到应用")
         return out
 
     def main_app(self):
@@ -412,7 +412,7 @@ class Ipa:
                     files2[rel] = {"symlink": entry.data.decode("utf-8", "replace")}
                 continue
             if entry.streamed is not None and not entry.written:
-                raise BundleError("%s is sealed before it is signed" % path)
+                raise BundleError("%s 还没签名就被封了" % path)
             sha1, sha256 = entry.digests()
             if not omit_both:
                 files[rel] = sha1
@@ -613,7 +613,7 @@ def _sign(ipa, plan, packing, progress):
             b.info = info
     missing = next((b for b in bundles if b.kind != FRAMEWORK and b.dir not in plan.bundles), None)
     if missing:
-        raise BundleError("no profile was prepared for %s (%s)" % (missing.name, missing.id))
+        raise BundleError("没给 %s 准备描述文件（%s）" % (missing.name, missing.id))
     dirs = [b.dir for b in bundles]
     total, done = len(bundles), 0
     # Deepest first (parents seal their children), a depth at a time: the
@@ -713,15 +713,15 @@ def verify(ipa):
         else:
             thin = _thin_arm64(entry.data)
             if thin is None:
-                raise BundleError("%s: no arm64 slice" % main)
+                raise BundleError("%s：没有 arm64 切片" % main)
             cd = _code_directory_of(thin)
         if not cd:
-            raise BundleError("%s: no CodeDirectory" % main)
+            raise BundleError("%s：没有 CodeDirectory" % main)
         hash_off, special = int.from_bytes(cd[16:20], "big"), int.from_bytes(cd[24:28], "big")
         slot = lambda n: cd[hash_off - n * 32:hash_off - n * 32 + 32] if n <= special else None
         info = ipa.files.get(b.dir + "/Info.plist")
         if slot(1) and info and hashlib.sha256(info.data).digest() != slot(1):
-            raise BundleError("%s: Info.plist slot mismatch" % main)
+            raise BundleError("%s：Info.plist 槽位对不上" % main)
         res = ipa.files.get(b.dir + "/_CodeSignature/CodeResources")
         if slot(3) and res and hashlib.sha256(res.data).digest() != slot(3):
-            raise BundleError("%s: CodeResources slot mismatch" % main)
+            raise BundleError("%s：CodeResources 槽位对不上" % main)

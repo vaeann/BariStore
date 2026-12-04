@@ -28,13 +28,13 @@ from .tcp import Reassembler, Stack, TcpError
 LOOPBACK = "10.7.0.1"
 PAIRING_PORT = 49152
 
-NO_WIFI = "Not on Wi-Fi. Join Wi-Fi and try again."
-NO_VPN = "LocalDevVPN is not connected. Open it and tap Connect."
-NO_ROUTE = "No connection to the device. Join Wi-Fi and connect LocalDevVPN."
-NO_ANSWER = "The device stopped answering. Turn LocalDevVPN off and on, then try again."
+NO_WIFI = "没连 Wi-Fi。连上 Wi-Fi 再试。"
+NO_VPN = "LocalDevVPN 没连。打开它，点「Connect」连接。"
+NO_ROUTE = "连不上设备。连上 Wi-Fi 并连接 LocalDevVPN。"
+NO_ANSWER = "设备不应答了。把 LocalDevVPN 关了再开，再试一次。"
 NOT_FOUND = "The device's pairing service does not answer. Restart the device, then try again."
 MOVED = "The device's pairing service moved. Try again."
-SEARCHING = "Looking for the device's pairing service (%d%%)."
+SEARCHING = "正在找设备的配对服务（%d%%）。"
 
 
 class OpenError(Exception):
@@ -270,7 +270,7 @@ class _Search:
         except OpenError as e:
             self.error = e
         except Exception as e:
-            self.error = OpenError("looking for the pairing service: %s" % e)
+            self.error = OpenError("正在找配对服务：%s" % e)
         finally:
             self.done.set()
 
@@ -586,7 +586,7 @@ class Session:
         for name in names:
             if name in self.services:
                 return self.services[name]
-        raise OpenError("the device does not offer %s (Developer Mode off?)" % names[0])
+        raise OpenError("设备不提供 %s（开发者模式没开？）" % names[0])
 
     def connect(self, names):
         try:

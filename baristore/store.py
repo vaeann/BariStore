@@ -168,7 +168,7 @@ def parse_source(doc, source):
                 "date": _text(v, "date"), "url": _text(v, "downloadURL"), "size": _size(v),
                 "sha256": _text(v, "sha256"), "min_os": _text(v, "minOSVersion"),
                 "notes": _text(v, "localizedDescription"),
-                "warning": "A beta track (%s): pre-release builds may be unstable." % channel if channel else ""}
+                "warning": "Beta 通道（%s）：预发布版可能不稳定。" % channel if channel else ""}
 
     apps = []
     for a in _list(doc, "apps"):
@@ -207,40 +207,35 @@ def parse_source(doc, source):
 # icon, has a nightly, recommended, category)
 PICKS = [
     ("SideStore", "com.SideStore.SideStore", "SideStore/SideStore", "SideStore.ipa", "SideStore Team",
-     "Sideload apps and refresh them on your device",
-     "An app store that installs and refreshes apps on the device itself over LocalDevVPN. BariStore gives it the "
-     "pairing file and the signing certificate.",
+     "在你的设备上侧载应用并刷新它们",
+     "一个在设备本身上通过 LocalDevVPN 安装和刷新应用的应用商店。BariStore 会把配对文件和签名证书给它。",
      "https://raw.githubusercontent.com/SideStore/SideStore/develop/AltStore/Resources/Icons.xcassets/"
      "AppIcon.appiconset/180.png", True, False, "stores", ""),
     ("LiveContainer + SideStore", "com.kdt.livecontainer", "LiveContainer/LiveContainer",
-     "LiveContainer+SideStore.ipa", "LiveContainer", "Run apps inside one container, with SideStore built in",
-     "LiveContainer with SideStore built in. BariStore gives the built-in SideStore the pairing file and the "
-     "signing certificate.",
+     "LiveContainer+SideStore.ipa", "LiveContainer", "在一个容器里运行应用，内置 SideStore",
+     "内置 SideStore 的 LiveContainer。BariStore 会把配对文件和签名证书给内置的 SideStore。",
      "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png", True, False,
      "stores", ""),
     ("LiveContainer", "com.kdt.livecontainer", "LiveContainer/LiveContainer", "LiveContainer.ipa", "LiveContainer",
-     "Run apps without installing them, beyond the 3-app limit",
-     "Runs apps inside one app, so a free Apple ID's limit of 3 apps and 10 App IDs no longer matters. My Apps › "
-     "LiveContainer › Give it the certificate turns on its JIT-less mode.",
+     "不用安装就能运行应用，绕开 3 个应用的限制",
+     "在一个应用里运行其它应用，免费 Apple ID 的 3 个应用、10 个 App ID 限制就不碍事了。「我的应用 › LiveContainer › 把证书给它」能打开它的无 JIT 模式。",
      "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png", True, True,
      "utilities", ""),
     # LiveContainer's own copies, made from LiveContainer.ipa as LiveContainer makes them (it offers them only when
     # SideStore or AltStore installed it): another app runs in each at the same time, sharing LiveContainer's apps.
     ("LiveContainer2", "com.kdt.LiveContainer2", "LiveContainer/LiveContainer", "LiveContainer.ipa", "LiveContainer",
-     "A second LiveContainer, to run two apps at once",
-     "LiveContainer's own second copy, as LiveContainer makes it: it shares LiveContainer's apps and runs another "
-     "one at the same time. Install LiveContainer first.",
+     "第二个 LiveContainer，能同时跑两个应用",
+     "LiveContainer 自己的第二个副本，和它的做法一样：共用 LiveContainer 的应用，同时多跑一个。先装 LiveContainer。",
      "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png", True, False,
      "utilities", "LiveContainer2"),
     ("LiveContainer3", "com.kdt.LiveContainer3", "LiveContainer/LiveContainer", "LiveContainer.ipa", "LiveContainer",
-     "A third LiveContainer, to run three apps at once",
-     "LiveContainer's own third copy, as LiveContainer makes it: it shares LiveContainer's apps and runs another one "
-     "at the same time. Install LiveContainer first.",
+     "第三个 LiveContainer，能同时跑三个应用",
+     "LiveContainer 自己的第三个副本，和它的做法一样：共用 LiveContainer 的应用，同时多跑一个。先装 LiveContainer。",
      "https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/screenshots/AppIcon1024.png", True, False,
      "utilities", "LiveContainer3"),
     ("AltStore Classic", "com.rileytestut.AltStore", "altstoreio/AltStore", ".ipa", "Riley Testut",
-     "The original alternative app store",
-     "The original alternative app store. BariStore gives it the pairing file and the signing certificate.",
+     "最早的第三方应用商店",
+     "最早的第三方应用商店。BariStore 会把配对文件和签名证书给它。",
      # AltStore 2.0's icon, at the commit that added it (the branch moved).
      "https://raw.githubusercontent.com/altstoreio/AltStore/252bea18795f8beef2e1ea5aa8ea4d36427f675c/AltStore/"
      "Resources/Assets.xcassets/AppIcon.appiconset/AltStore-180.png", False, False, "stores", ""),
@@ -249,9 +244,9 @@ PICKS = [
 
 def _release_version(rel, asset, channel, repo):
     body, title = _text(rel, "body"), _text(rel, "name")
-    warning = "Nightly builds are pre-release and may be unstable." if channel == "nightly" else ""
+    warning = "Nightly 是预发布版，可能不稳定。" if channel == "nightly" else ""
     if "OUTDATED" in (title + "\n" + body).upper():
-        warning = "The developers mark this build as outdated and recommend the nightly."
+        warning = "开发者把这个版本标为过时，推荐用 nightly。"
     date = _text(asset, "updated_at")[:10]
     digest = _text(asset, "digest")
     return {"source": "BariStore", "source_url": "https://github.com/%s/releases" % repo, "channel": channel,
@@ -332,13 +327,13 @@ def refresh():
             r = get(c, s["url"], "application/json")
             if not r.ok:
                 r.read()
-                return "the source answered HTTP %d" % r.status
+                return "软件源应答了 HTTP %d" % r.status
             doc = r.json()
-            return doc if isinstance(doc, dict) else "not an AltSource"
+            return doc if isinstance(doc, dict) else "不是 AltSource"
         except http.HttpError as e:
-            if "not JSON" in str(e):
-                return "not an AltSource: %s" % e
-            return "could not reach the source (%s)" % e
+            if "不是 JSON" in str(e):
+                return "不是 AltSource：%s" % e
+            return "连不上这个软件源（%s）" % e
 
     with ThreadPoolExecutor(8) as pool:
         picked = pool.submit(picks, c)
@@ -447,7 +442,7 @@ def ipa_names(v):
         # A host that ignores ranges would send the whole IPA: stop.
         if r.status != 206:
             r.close()
-            raise RuntimeError("the host does not answer range requests (HTTP %d)" % r.status)
+            raise RuntimeError("对方不应答分段请求（HTTP %d）" % r.status)
         total = (r.headers.get("Content-Range") or "").rsplit("/", 1)[-1]
         return r.read(), int(total) if total.isdigit() else 0
 
@@ -456,23 +451,23 @@ def ipa_names(v):
     # a comment of up to 64 KiB.
     _, total = ranged("bytes=0-0")
     if total < 22:
-        raise RuntimeError("the host did not say how large the IPA is")
+        raise RuntimeError("对方没说这个 IPA 有多大")
     tail_start = max(total - 65558, 0)
     tail, _ = ranged("bytes=%d-%d" % (tail_start, total - 1))
     found = zip_directory(tail)
     if found is None:
-        raise RuntimeError("the IPA's zip directory cannot be read")
+        raise RuntimeError("这个 IPA 的 zip 目录读不了")
     if found[0] == "zip64":
         record = found[1]
         data = tail[record - tail_start:] if record >= tail_start else ranged("bytes=%d-%d" % (record, record + 55))[0]
         found = zip64_directory(data)
         if found is None:
-            raise RuntimeError("the IPA's ZIP64 directory cannot be read")
+            raise RuntimeError("这个 IPA 的 ZIP64 目录读不了")
         at, size = found
     else:
         at, size = found[1], found[2]
     if size > 64 << 20:
-        raise RuntimeError("the IPA's zip directory is too large")
+        raise RuntimeError("这个 IPA 的 zip 目录太大了")
     if at >= tail_start:
         d = tail[at - tail_start:at - tail_start + size]
     else:
@@ -502,10 +497,10 @@ def download(v, progress):
     try:
         r = client().get(v["url"], timeout=1800)
     except http.HttpError as e:
-        raise RuntimeError("download failed: %s" % e) from e
+        raise RuntimeError("下载失败：%s" % e) from e
     if not r.ok:
         r.read()
-        raise RuntimeError("download failed: HTTP %d" % r.status)
+        raise RuntimeError("下载失败：HTTP %d" % r.status)
     total = r.content_length() or v["size"]
     partial = path[:-len(".ipa")] + ".part"
     h, done, head = hashlib.sha256(), 0, b""
@@ -515,7 +510,7 @@ def download(v, progress):
                 try:
                     piece = r.chunk()
                 except http.HttpError as e:
-                    raise RuntimeError("download broke: %s" % e) from e
+                    raise RuntimeError("下载断了：%s" % e) from e
                 if not piece:
                     break
                 if len(head) < 2:
@@ -525,11 +520,11 @@ def download(v, progress):
                 done += len(piece)
                 progress(done, total)
         if v["size"] and done != v["size"]:
-            raise RuntimeError("download incomplete (%d of %d bytes)" % (done, v["size"]))
+            raise RuntimeError("下载不完整（%d/%d 字节）" % (done, v["size"]))
         if v["sha256"] and h.hexdigest() != v["sha256"].lower():
-            raise RuntimeError("the download does not match its published SHA-256")
+            raise RuntimeError("下载的东西和公布的 SHA-256 对不上")
         if head[:2] != b"PK":
-            raise RuntimeError("the download is not an IPA")
+            raise RuntimeError("下载的不是 IPA")
     except BaseException:
         r.close()
         try:

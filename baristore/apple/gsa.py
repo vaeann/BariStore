@@ -38,15 +38,14 @@ class WrongPassword(LoginError):
     Apple is throttling, or did not believe the anisette identity."""
 
     def __str__(self):
-        return ("Apple rejected the email or password (%s). If they are right, Apple may be limiting sign-ins: "
-                "wait a while" % self.args[0])
+        return ("Apple 拒绝了邮箱或密码（%s）。如果没输错，可能是 Apple 在限制登录：等一会儿" % self.args[0])
 
 
 class IdentityRefused(LoginError):
-    """Apple refused this anisette identity (-80045/-80046/-23782/-22410)."""
+    """Apple 拒绝了这个 anisette 身份（-80045/-80046/-23782/-22410）。"""
 
     def __str__(self):
-        return "Apple refused the sign-in identity (%s)" % self.args[0]
+        return "Apple 拒绝了登录身份（%s）" % self.args[0]
 
 
 class ServiceRefused(LoginError):
@@ -58,15 +57,14 @@ class ServiceRefused(LoginError):
 
 
 class NoCode(LoginError):
-    """Apple asked for a code and could not send one: another client may get one."""
+    """Apple 要验证码但发不出来：换个客户端也许能发。"""
 
     def __str__(self):
-        return ("Apple could not send a verification code (%s). Add a trusted phone number at account.apple.com, "
-                "or wait a while and try again" % self.args[0])
+        return ("Apple 发不出验证码（%s）。去 account.apple.com 加一个受信任电话号码，或者等一会儿再试" % self.args[0])
 
 
 class Stop(LoginError):
-    """Retrying cannot help now (429, locked account)."""
+    """现在重试也没用（429，账号被锁）。"""
 
 
 class Cancelled(LoginError):
@@ -90,7 +88,7 @@ def check(response):
     if code in (-80045, -80046, -23782, -22410):   # -22410: an identity provisioned under another client info
         raise IdentityRefused(what)
     if code == -20209:
-        raise Stop("Apple locked this Apple Account for security reasons (%s); unlock it at iforgot.apple.com" % what)
+        raise Stop("Apple 出于安全原因锁了这个 Apple 账号（%s）；去 iforgot.apple.com 解锁" % what)
     raise Other("Apple error %s" % what)
 
 
@@ -245,8 +243,7 @@ def _gsa_failure(e):
     if "HTTP 503" in text:
         return ServiceRefused("HTTP 503")
     if "HTTP 429" in text:
-        return Stop("Apple is limiting sign-ins for this account or network. Wait a while: every attempt can "
-                    "extend the wait")
+        return Stop("Apple 在限制这个账号或网络的登录。等一会儿：每试一次都可能让等待更久")
     return Other(text)
 
 
@@ -316,7 +313,7 @@ def srp_login(gs, email, password):
         raise Other("no c")
     protocol = r1.get("sp") if isinstance(r1.get("sp"), str) else "s2k"
     if protocol not in ("s2k", "s2k_fo"):
-        raise Other("Apple asked for an unsupported protocol: %s" % protocol)
+        raise Other("Apple 要了一个不支持的协议：%s" % protocol)
     digest = hashlib.sha256(password.encode()).digest()
     pin = digest.hex().encode() if protocol == "s2k_fo" else digest
     derived = hashlib.pbkdf2_hmac("sha256", pin, salt, iterations, 32)
@@ -495,7 +492,7 @@ def check_code(gs, spd, way, code):
             return True
         error = service_error(reply)
         if error and error[0] != "-21669":
-            raise Other("Apple refused the code: %s %s" % error)
+            raise Other("Apple 拒绝了验证码：%s %s" % error)
         return False
     except (http.HttpError, RuntimeError) as e:
         raise Other(str(e)) from e
@@ -516,19 +513,19 @@ def prompt(way, ways, hint=None):
         return next((s for i, s, _ in ways.numbers if i == number), "your trusted number")
 
     if way == DEVICES:
-        sent = "Enter the code Apple sent to your Apple devices."
+        sent = "输入 Apple 发到你 Apple 设备上的验证码。"
     elif way[2]:
-        sent = "Apple is calling %s: enter the code it reads out." % shown(way[1])
+        sent = "Apple 正在打给 %s：输入它念出来的验证码。" % shown(way[1])
     else:
-        sent = "Enter the code Apple texted to %s." % shown(way[1])
+        sent = "输入 Apple 短信发到 %s 的验证码。" % shown(way[1])
     options = []
     for number, label, calls_only in ways.numbers:
         if not calls_only:
             options.append(("text:%d" % number, "Text %s" % label))
         options.append(("call:%d" % number, "Call %s" % label))
     if not ways.no_devices:
-        options.append(("devices", "Send it to my Apple devices"))
-    options.append(("again", "Send the code again"))
+        options.append(("devices", "发到我的 Apple 设备"))
+    options.append(("again", "再发一次验证码"))
     return CodePrompt("%s %s" % (hint, sent) if hint else sent, options)
 
 
@@ -569,7 +566,7 @@ def second_factor(gs, spd, by_phone, sent, ask):
             if why is not None:
                 if not chosen:
                     raise NoCode(why)
-                hint = "Apple did not send it that way (%s): choose another." % why
+                hint = "Apple 没用那种方式发（%s）：换一种。" % why
             send = False
         answer = ask(prompt(way, ways, hint))
         hint = None
@@ -583,10 +580,10 @@ def second_factor(gs, spd, by_phone, sent, ask):
         elif len(a[1]) == 6:
             if check_code(gs, spd, way, a[1]):
                 return
-            hint = "That code was wrong. Try again."
+            hint = "验证码不对。再试一次。"
         else:
-            hint = "The code has 6 digits."
-    raise Other("too many tries for the verification code")
+            hint = "验证码是 6 位数。"
+    raise Other("验证码试太多次了")
 
 
 def app_token(gs, account):
@@ -631,7 +628,7 @@ def login_on(gs, email, password, ask):
             second_factor(gs, stage[1], True, False, ask)
         stage = srp_login(gs, email, password)
     if stage[0] != "logged_in":
-        raise Other("Apple kept asking for a second factor")
+        raise Other("Apple 一直要第二重验证")
     spd = stage[1]
     s = lambda k: spd.get(k) if isinstance(spd.get(k), str) else ""
     b = lambda k: bytes(spd.get(k)) if isinstance(spd.get(k), bytes) else b""
@@ -691,7 +688,7 @@ def login(email, password, ask, status, store_client):
       same password risk a lock.
     * 429 and a locked account stop at once."""
     email = email.strip().lower()
-    last = Other("no anisette server answered")
+    last = Other("没有 anisette 服务器应答")
     refused, no_code, attempts = [], [], 0
     route = saved_route()
     for server in candidate_servers(store_client):
@@ -715,7 +712,7 @@ def login(email, password, ask, status, store_client):
                 continue
             host = server.removeprefix("https://")
             attempts += 1
-            status("Signing in to Apple" if attempts == 1 else "Signing in to Apple (attempt %d)" % attempts)
+            status("正在登录 Apple" if attempts == 1 else "正在登录 Apple（第 %d 次）" % attempts)
             log("gsa: trying %s as %s (%s)" % (host, claim, gs.info["client_info"]))
             try:
                 account = login_on(gs, email, password, ask)

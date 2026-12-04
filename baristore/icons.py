@@ -56,7 +56,7 @@ _making_lock = threading.Lock()
 AGAIN_MISSING = 3600        # not there, or not a picture
 AGAIN_LOST = 120            # no answer, or a server error
 AGAIN_BUSY = 600            # 429 without a Retry-After
-BUSY = "is busy (HTTP 429)"
+BUSY = "正忙（HTTP 429）"
 _failed = {}                # path -> (monotonic time to try again, why)
 _busy_hosts = {}            # host -> monotonic time to ask it again
 
@@ -158,7 +158,7 @@ def open_picture(data, most=2048):
     try:
         img = Image.open(io.BytesIO(data))
         if img.width > most or img.height > most or img.format not in ("PNG", "JPEG"):
-            raise ValueError("too big or not a PNG or JPEG")
+            raise ValueError("太大，或者不是 PNG 或 JPEG")
         img.load()
         return img
     except ValueError:
@@ -266,7 +266,7 @@ def save_custom_icon(data):
     try:
         open_picture(data) if Image is not None else png.decode(data)
     except ValueError:
-        raise ValueError("That picture cannot be read: choose a PNG or JPEG.")
+        raise ValueError("这张图读不了：选 PNG 或 JPEG。")
     name = os.urandom(12).hex() + ".png"
     os.makedirs(custom_dir(), exist_ok=True)
     with open(os.path.join(custom_dir(), name), "wb") as f:
@@ -282,7 +282,7 @@ def _original(client, url):
     if url.startswith("ipa:"):
         name = url[4:]
         if "/" in name or not name.endswith(".ipa"):
-            raise ValueError("not an IPA BariStore keeps")
+            raise ValueError("不是 BariStore 保存的 IPA")
         try:
             return bundle.icon(os.path.join(state.path("ipas"), name))
         except bundle.BundleError as e:
@@ -290,10 +290,10 @@ def _original(client, url):
     if url.startswith("custom:"):
         data = custom_icon(url[7:])
         if data is None:
-            raise ValueError("no such icon")
+            raise ValueError("没有这个图标")
         return data
     if not url.startswith(("https://", "http://")):
-        raise ValueError("not a web address")
+        raise ValueError("不是网址")
     host = urllib.parse.urlsplit(url).hostname or ""
     if _busy_hosts.get(host, 0) > time.monotonic():
         raise _unavailable("%s %s" % (host, BUSY), _busy_hosts[host] - time.monotonic())
@@ -333,7 +333,7 @@ def get(client, url, size):
     (SVG, WebP); a screenshot is not, it would be too big. Raises ValueError,
     the same one again while the picture is not to be asked for again."""
     if size not in SIZES:
-        raise ValueError("no such size")
+        raise ValueError("没有这个尺寸")
     data = cached(url, size)
     if data:
         return data
@@ -362,13 +362,13 @@ def get(client, url, size):
 def _make(client, url, size, path):
     data = _original(client, url)
     if len(data) > MAX_BYTES or kind(data) == "application/octet-stream":
-        raise ValueError("not an image")
+        raise ValueError("不是图片")
     with _ICON_TURN if size == ICON else _SHOT_TURN:
         result, small = shrink(data, size)
     if result == "smaller":
         data = small
     elif result == "unreadable" and size != ICON:
-        raise ValueError("the screenshot is too big or not readable")
+        raise ValueError("截图太大或读不了")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "wb") as f:

@@ -105,7 +105,7 @@ def advertised(client, server):
     except http.HttpError as e:
         raise RuntimeError("%s: %s" % (server, e)) from e
     if not isinstance(info, dict) or not isinstance(info.get("client_info"), str):
-        raise RuntimeError("%s: bad client_info" % server)
+        raise RuntimeError("%s：client_info 有问题" % server)
     info = {"client_info": info["client_info"], "user_agent": str(info.get("user_agent") or "")}
     if android_adi(info) or not info["client_info"].strip():
         raise RuntimeError("%s runs Apple's Android ADI library, which Apple refuses (-80046)" % server)

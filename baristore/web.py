@@ -210,7 +210,7 @@ class Handler(BaseHTTPRequestHandler):
         time, then the app inside is read for the install sheet."""
         n = int(self.headers.get("Content-Length") or 0)
         if n <= 0:
-            return {"ok": False, "message": "The file is empty."}
+            return {"ok": False, "message": "文件是空的。"}
         started = time.monotonic()
         d = state.path("ipas")
         os.makedirs(d, exist_ok=True)
@@ -224,12 +224,12 @@ class Handler(BaseHTTPRequestHandler):
                 except OSError:
                     piece = b""
                 if not piece:
-                    failure = "The upload stopped before the end."
+                    failure = "上传没传完就停了。"
                     break
                 try:
                     f.write(piece)
                 except OSError:
-                    failure = "Cannot save the file (is the device full?)."
+                    failure = "存不了文件（设备满了吗？）。"
                     break
                 received += len(piece)
         if failure:
@@ -359,7 +359,7 @@ def _options(r):
     return install.Options(r.get("remove_extensions") is True, r.get("increased_memory") is True, _s(r, "icon"))
 
 
-BUSY = "BariStore is busy with another task: try again once it ends."
+BUSY = "BariStore 正在忙别的任务：等它结束再试。"
 
 
 def switch_in(app, r):
@@ -372,7 +372,7 @@ def switch_in(app, r):
         return {"ok": False, "message": str(e)}
     except Exception as e:
         log("switch: failed: %r" % e)
-        return {"ok": False, "message": "The switch failed: %s" % (str(e) or type(e).__name__)}
+        return {"ok": False, "message": "切换失败：%s" % (str(e) or type(e).__name__)}
     done["ok"] = True
     return done
 
@@ -404,12 +404,12 @@ def action(app, r, web):
                     pass
             return ok("connected")
         if name == "pair":
-            return started("Pairing", lambda a: a.pair())
+            return started("配对", lambda a: a.pair())
         if name == "login":
             email, password = _s(r, "email"), _s(r, "password")
             if not email or not password:
-                return {"ok": False, "message": "Enter your Apple ID email and password"}
-            return started("Signing in", lambda a: a.login(email, password), retry=False)
+                return {"ok": False, "message": "输入你的 Apple ID 邮箱和密码"}
+            return started("登录", lambda a: a.login(email, password), retry=False)
         if name == "enterprise":
             try:
                 return ok(app.use_enterprise(_s(r, "p12"), _s(r, "password"), _s(r, "profile")))
@@ -420,7 +420,7 @@ def action(app, r, web):
             return ok("stopped")
         if name == "sign_out":
             app.sign_out()
-            return ok("signed out")
+            return ok("已退出登录")
         if name == "answer":
             value = r.get("value")
             app.answer(_int(r, "id"), value if isinstance(value, str) else None)
@@ -436,34 +436,34 @@ def action(app, r, web):
             return ok()
         if name == "source_add":
             app.add_source(_s(r, "url"))
-            return ok("added")
+            return ok("已添加")
         if name == "source_remove":
             app.remove_source(_s(r, "url"))
-            return ok("removed")
+            return ok("已移除")
         if name == "install":
             key, index, reuse, opts = _s(r, "key"), _int(r, "version"), _reuse(app, r), _options(r)
-            return started("Installing %s" % _s(r, "name"), lambda a: a.install_version(key, index, opts, reuse))
+            return started("正在安装 %s" % _s(r, "name"), lambda a: a.install_version(key, index, opts, reuse))
         if name == "install_local":
             path, reuse, opts = _s(r, "path"), _reuse(app, r), _options(r)
-            return started("Installing %s" % _s(r, "name"), lambda a: a.install_local(path, opts, reuse))
+            return started("正在安装 %s" % _s(r, "name"), lambda a: a.install_local(path, opts, reuse))
         if name == "lc_install":
             key, index = _s(r, "key"), _int(r, "version")
-            return started("%s to LiveContainer" % _s(r, "name"), lambda a: a.lc_install(key, index))
+            return started("把 %s 给 LiveContainer" % _s(r, "name"), lambda a: a.lc_install(key, index))
         if name == "lc_install_local":
             path = _s(r, "path")
-            return started("%s to LiveContainer" % _s(r, "name"), lambda a: a.lc_install_local(path))
+            return started("把 %s 给 LiveContainer" % _s(r, "name"), lambda a: a.lc_install_local(path))
         if name == "app_options":
             bid, title = _s(r, "bundle_id"), _s(r, "name")
             icon = r.get("icon") if isinstance(r.get("icon"), str) else None
             if app.busy():
                 return {"ok": False, "message": BUSY}
             if app.set_app_options(bid, r.get("increased_memory") is True, icon):
-                return started("Signing %s again" % title, lambda a: a.sign_again(bid),
+                return started("正在重新签名 %s" % title, lambda a: a.sign_again(bid),
                                {"action": "sign_again", "bundle_id": bid, "name": title})
-            return ok("Saved: %s gets it with its next update." % title)
+            return ok("已保存：%s 下次更新时会带上。" % title)
         if name == "sign_again":
             bid = _s(r, "bundle_id")
-            return started("Signing %s again" % _s(r, "name"), lambda a: a.sign_again(bid))
+            return started("正在重新签名 %s" % _s(r, "name"), lambda a: a.sign_again(bid))
         if name == "clear_cache":
             return ok(app.clear_cache())
         if name == "clear_ipas":
@@ -473,15 +473,15 @@ def action(app, r, web):
             return {"ok": True, "cache": cache, "ipas": ipas}
         if name == "refresh":
             bid = _s(r, "bundle_id")
-            return started("Refreshing %s" % _s(r, "name"), lambda a: a.refresh_app(bid))
+            return started("正在刷新 %s" % _s(r, "name"), lambda a: a.refresh_app(bid))
         if name == "refresh_all":
-            return started("Refreshing all apps", lambda a: a.refresh_all())
+            return started("正在刷新所有应用", lambda a: a.refresh_all())
         if name == "delete":
             bid = _s(r, "bundle_id")
-            return started("Deleting %s" % _s(r, "name"), lambda a: a.delete_app(bid))
+            return started("正在删除 %s" % _s(r, "name"), lambda a: a.delete_app(bid))
         if name == "jit":
             bid, script = _s(r, "bundle_id"), _s(r, "script") or None
-            return started("JIT for %s" % _s(r, "name"), lambda a: a.enable_jit(bid, script))
+            return started("给 %s 开 JIT" % _s(r, "name"), lambda a: a.enable_jit(bid, script))
         if name == "app_ids":
             app.load_app_ids()
             return ok()
@@ -501,17 +501,17 @@ def action(app, r, web):
             return ok(app.add_anisette(_s(r, "url")))
         if name == "anisette_remove":
             app.remove_anisette(_s(r, "url"))
-            return ok("removed")
+            return ok("已移除")
         if name == "update_app":
             bid = _s(r, "bundle_id")
-            return started("Updating %s" % _s(r, "name"), lambda a: a.update_app(bid))
+            return started("正在更新 %s" % _s(r, "name"), lambda a: a.update_app(bid))
         if name == "update_all":
-            return started("Updating apps", lambda a: a.update_all())
+            return started("正在更新应用", lambda a: a.update_all())
         if name == "update":
-            return started("Updating BariStore", lambda a: a.update())
+            return started("正在更新 BariStore", lambda a: a.update())
         if name == "place_pairing":
             bid = _s(r, "bundle_id")
-            return started("Pairing file", lambda a: a.place_pairing(bid))
+            return started("配对文件", lambda a: a.place_pairing(bid))
         if name == "switch_files":
             return {"ok": True, "files": switch.found()}
         if name == "export_pairing":
@@ -522,21 +522,21 @@ def action(app, r, web):
             return {"ok": True, "list": app.certificates()}
         if name == "revoke_certificate":
             serial = _s(r, "serial")
-            return started("Revoking a certificate", lambda a: a.revoke_certificate(serial))
+            return started("正在吊销证书", lambda a: a.revoke_certificate(serial))
         if name == "export_certificate":
             def export(a):
                 f = a.export_certificate()
-                a.offer_next({"label": "Share the file", "share": f})
-                return "BariStore-Certificate.p12 is ready. Its password:"
-            return started("Exporting the certificate", export)
+                a.offer_next({"label": "分享这个文件", "share": f})
+                return "BariStore-Certificate.p12 准备好了。它的密码："
+            return started("正在导出证书", export)
         if name == "import_certificate":
             data, password = _s(r, "base64"), _s(r, "password")
-            return started("Importing a certificate", lambda a: a.import_certificate(data, password), retry=False)
+            return started("正在导入证书", lambda a: a.import_certificate(data, password), retry=False)
         if name == "lc_certificate":
-            return started("Certificate for LiveContainer", lambda a: a.lc_certificate())
+            return started("给 LiveContainer 的证书", lambda a: a.lc_certificate())
         if name == "settings":
             state.save_settings(r.get("settings") if isinstance(r.get("settings"), dict) else {})
-            return ok("saved")
+            return ok("已保存")
         if name == "log":
             return ok(doctor.report(app, False))
         if name == "checks":
@@ -546,13 +546,13 @@ def action(app, r, web):
             return ok("reset")
         if name == "copy":
             from . import ashell
-            return ok("Copied." if ashell.copy(_s(r, "text")) else "")
+            return ok("已复制。" if ashell.copy(_s(r, "text")) else "")
         if name == "open_shortcuts":
             return ok("opened" if app.open_app("shortcuts://") else "")
         if name == "quit":
             threading.Thread(target=lambda: (time.sleep(0.3), web.quit()), daemon=True).start()
             return ok("bye")
-        return {"ok": False, "message": "unknown action %s" % name}
+        return {"ok": False, "message": "不认识的动作 %s" % name}
     except Exception as e:
         if not isinstance(e, (TaskError, ValueError, RuntimeError, OSError, session_mod.Searching)):
             log("page: %s failed: %r" % (name, e))

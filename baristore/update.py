@@ -44,10 +44,10 @@ def published():
         r = store.client().get(VERSION_URL, headers={"Cache-Control": "no-cache"})
         text = r.text()
     except http.HttpError as e:
-        raise RuntimeError("the newest build cannot be asked for: %s" % e) from e
+        raise RuntimeError("问不到最新版本：%s" % e) from e
     version = version_in(text) if r.ok else None
     if not version or key(version) is None:
-        raise RuntimeError("the branch has no BariStore build (HTTP %d)" % r.status)
+        raise RuntimeError("这个分支没有 BariStore 版本（HTTP %d）" % r.status)
     return version
 
 
@@ -59,7 +59,7 @@ def newer_available():
 def download_and_replace(step):
     """The newest build in place of this one; its version, or None when this
     one is the newest."""
-    step("Asking for the newest build")
+    step("正在问最新版本")
     version = published()
     if key(version) <= key(VERSION):
         return None
@@ -68,18 +68,18 @@ def download_and_replace(step):
     # 1.2.4-alpha.1: "BariStore runs from /var/mobile/…, not from its install").
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if os.path.realpath(here) != os.path.realpath(app_dir()):
-        raise RuntimeError("BariStore runs from %s, not from its install: update that copy itself." % here)
-    step("Downloading BariStore %s" % version)
+        raise RuntimeError("BariStore 是从 %s 运行的，不在它的安装位置：更新那一份本身。" % here)
+    step("正在下载 BariStore %s" % version)
     try:
         r = store.client().get(TARBALL_URL, timeout=300)
         if not r.ok:
             r.read()
-            raise RuntimeError("download failed: HTTP %d" % r.status)
+            raise RuntimeError("下载失败：HTTP %d" % r.status)
         data = r.read()
     except http.HttpError as e:
-        raise RuntimeError("download failed: %s" % e) from e
+        raise RuntimeError("下载失败：%s" % e) from e
     log("update: %s downloaded (%d KB)" % (version, len(data) // 1000))
-    step("Checking the new build")
+    step("正在检查新版本")
     new = app_dir() + ".new"
     state.remove_tree(new)
     try:
@@ -87,7 +87,7 @@ def download_and_replace(step):
         with open(os.path.join(new, "baristore", "__init__.py"), encoding="utf-8") as f:
             got = version_in(f.read())
         if got != version:
-            raise RuntimeError("the download is version %s, not %s" % (got, version))
+            raise RuntimeError("下载的是 %s 版，不是 %s 版" % (got, version))
         # Compiled in memory: no file is written. It was compiled into a
         # TemporaryDirectory, whose clean-up is shutil.rmtree, which hung the
         # running store as Clear cache had (owner, alpha.4 and alpha.5: the
@@ -101,7 +101,7 @@ def download_and_replace(step):
         log("update: %s checked" % version)
     except (RuntimeError, OSError, ValueError, SyntaxError, tarfile.TarError) as e:
         state.remove_tree(new)
-        raise RuntimeError("the new build is not usable (%s); nothing was changed" % e) from e
+        raise RuntimeError("新版本用不了（%s）；什么都没改" % e) from e
     old = app_dir() + ".old"
     state.remove_tree(old)
     os.rename(app_dir(), old)
@@ -136,4 +136,4 @@ def unpack(data, into):
                 shutil.copyfileobj(src, dst)
             count += 1
     if not count:
-        raise RuntimeError("the download holds no BariStore")
+        raise RuntimeError("下载的东西里没有 BariStore")

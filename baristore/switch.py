@@ -38,8 +38,8 @@ ITERATIONS = (100000, 5000000)
 MOST = 32 << 20
 NAME = "BariStore-Switch.json"
 
-WRONG = "Wrong password, or the file is damaged. Type the password exactly as you chose it."
-NOT_ONE = "This is not a BariStore switch file. In BariStore on Open Minis or rootshell, Options › Switch to a-Shell makes it."
+WRONG = "密码不对，或者文件坏了。按你当时设的密码原样输入。"
+NOT_ONE = "这不是 BariStore 的切换文件。在 Open Minis 或 rootshell 上的 BariStore 里，「设置 › 切换到 a-Shell」能生成它。"
 
 # What may come in, and nothing else: the files this store keeps under the
 # same names (state.py, the reset list in app.py), the user's app icons and
@@ -80,17 +80,16 @@ def open_file(text, password):
     if not isinstance(env, dict) or env.get("baristore_switch") is None:
         raise SwitchError(NOT_ONE)
     if env.get("baristore_switch") != FORMAT or env.get("kdf") != KDF:
-        raise SwitchError("This switch file is from a newer BariStore: update BariStore here (Options › Update) "
-                          "and try again.")
+        raise SwitchError("这个切换文件来自更新版的 BariStore：先在这里更新 BariStore（设置 › 更新），再重试。")
     iterations = env.get("iterations")
     try:
         if not isinstance(iterations, int) or not ITERATIONS[0] <= iterations <= ITERATIONS[1]:
             raise ValueError("iterations")
         salt, nonce, sealed = _b64(env.get("salt"), 16), _b64(env.get("nonce"), 12), _b64(env.get("data"))
     except ValueError:
-        raise SwitchError("The file is damaged: make it again in the old BariStore.")
+        raise SwitchError("文件坏了：在旧 BariStore 里重新生成。")
     if not password:
-        raise SwitchError("Enter the file's password.")
+        raise SwitchError("输入这个文件的密码。")
     try:
         plain = crypto.aes_gcm_open(key(password, salt, iterations), nonce, sealed, AAD)
     except ValueError:
@@ -100,7 +99,7 @@ def open_file(text, password):
     except ValueError:
         payload = None
     if not isinstance(payload, dict) or not isinstance(payload.get("files"), dict):
-        raise SwitchError("The file is damaged: make it again in the old BariStore.")
+        raise SwitchError("文件坏了：在旧 BariStore 里重新生成。")
     return payload
 
 
@@ -117,25 +116,25 @@ def checked(payload):
         try:
             files[name] = _b64(value)
         except ValueError:
-            raise SwitchError("The file is damaged (%s): make it again in the old BariStore." % name)
+            raise SwitchError("文件坏了（%s）：在旧 BariStore 里重新生成。" % name)
     if skipped:
         log("switch: left out %s" % ", ".join(sorted(skipped)))
     if "pairing.plist" not in files and "account.plist" not in files:
-        raise SwitchError("The file holds no pairing and no Apple ID: set BariStore up here instead.")
+        raise SwitchError("这个文件里没有配对也没有 Apple ID：直接在这里设置 BariStore。")
     if "pairing.plist" in files and identity.PairingRecord.from_bytes(files["pairing.plist"]) is None:
-        raise SwitchError("The pairing in the file cannot be read.")
+        raise SwitchError("文件里的配对读不出来。")
     if "account.plist" in files:
         try:
             account = _plist(files["account.plist"])
         except ValueError:
             account = None
         if not isinstance(account, dict) or not isinstance(account.get("email"), str) or not account["email"]:
-            raise SwitchError("The Apple ID session in the file cannot be read.")
+            raise SwitchError("文件里的 Apple ID 登录读不出来。")
     if "signing-key.der" in files:
         try:
             crypto.rsa_from_der(files["signing-key.der"])
         except (ValueError, TypeError):
-            raise SwitchError("The certificate's key in the file cannot be read.")
+            raise SwitchError("文件里证书的密钥读不出来。")
     for name, kind in (("installed.json", list), ("sources.json", list), ("settings.json", dict)):
         if name in files:
             try:
@@ -143,7 +142,7 @@ def checked(payload):
             except ValueError:
                 ok = False
             if not ok:
-                raise SwitchError("The file is damaged (%s): make it again in the old BariStore." % name)
+                raise SwitchError("文件坏了（%s）：在旧 BariStore 里重新生成。" % name)
     return files
 
 
@@ -229,7 +228,7 @@ def found():
 def read_found(path):
     """The text of a file `found` listed (only those)."""
     if path not in {f["path"] for f in found()}:
-        raise SwitchError("That file is no longer there.")
+        raise SwitchError("那个文件不在了。")
     with open(path, "rb") as f:
         return f.read(MOST + 1).decode("utf-8", "replace")
 
@@ -240,12 +239,12 @@ def summary(payload, files):
     parts = []
     record = identity.PairingRecord.from_bytes(files["pairing.plist"]) if "pairing.plist" in files else None
     if record is not None:
-        parts.append("paired with %s" % (record.peer.name or "this device"))
+        parts.append("已与 %s 配对" % (record.peer.name or "这台设备"))
     if "account.plist" in files:
-        parts.append("signed in as %s" % _plist(files["account.plist"])["email"])
+        parts.append("登录的是 %s" % _plist(files["account.plist"])["email"])
     n = len(json.loads(files["installed.json"].decode("utf-8"))) if "installed.json" in files else 0
     parts.append("%d app%s" % (n, "" if n == 1 else "s"))
-    origin = {"minis": "Open Minis", "rootshell": "rootshell"}.get(payload.get("from"), "another version")
+    origin = {"minis": "Open Minis", "rootshell": "rootshell"}.get(payload.get("from"), "另一个版本")
     made = payload.get("made")
-    when = time.strftime(" (%d %b %Y %H:%M)", time.localtime(made)) if isinstance(made, int) else ""
+    when = time.strftime("（%Y年%m月%d日 %H:%M）", time.localtime(made)) if isinstance(made, int) else ""
     return origin, ", ".join(parts), when

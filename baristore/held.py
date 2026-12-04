@@ -10,7 +10,7 @@ import time
 
 from .log import line as log
 
-WHY = "Keep a-Shell open until BariStore is done."
+WHY = "BariStore 没干完之前别关 a-Shell。"
 
 
 class Hold:

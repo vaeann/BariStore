@@ -23,7 +23,7 @@ class PortalError(Exception):
         self.message, self.code = message, code
 
     def __str__(self):
-        return self.message if self.code == 0 else "%s (Apple code %d)" % (self.message, self.code)
+        return self.message if self.code == 0 else "%s（Apple 错误码 %d）" % (self.message, self.code)
 
 
 class DevCert:
@@ -169,13 +169,13 @@ class Portal:
             r = self.gs.http.post(url, headers=self._headers(), body=plistlib.dumps(body, fmt=plistlib.FMT_XML))
             text = r.read()
         except http.HttpError as e:
-            raise PortalError("developer services: %s" % e) from e
+            raise PortalError("开发者服务：%s" % e) from e
         try:
             reply = plistlib.loads(text)
             if not isinstance(reply, dict):
                 raise ValueError
         except Exception:
-            raise PortalError("developer services answered HTTP %d: %s" % (r.status, text[:160].decode(
+            raise PortalError("开发者服务应答了 HTTP %d：%s" % (r.status, text[:160].decode(
                 "utf-8", "replace")))
         code = reply.get("resultCode", 0)
         if isinstance(code, int) and code != 0:
@@ -251,7 +251,7 @@ class Portal:
                 cert.machine_id = cert.machine_id or machine_id
                 log("portal: new certificate %s" % cert.serial)
                 return cert
-        raise PortalError("Apple issued a certificate but does not list it yet; try again in a minute")
+        raise PortalError("Apple 发了证书但还没列出来；过一分钟再试")
 
     def adopt(self, team, cert_der, key):
         """Options › Apple ID › Certificates › Import: the key of a
@@ -263,11 +263,10 @@ class Portal:
         except ValueError as e:
             raise PortalError(str(e)) from e
         if not spki_matches(info.spki, crypto.rsa_public_pkcs1(key)):
-            raise PortalError("The key in the file does not belong to its certificate.")
+            raise PortalError("文件里的密钥和它的证书对不上。")
         listed = next((c for c in self.certificates(team) if c.get("certContent") == cert_der), None)
         if listed is None:
-            raise PortalError("This Apple ID does not list that certificate: it belongs to another Apple ID, or it "
-                              "was revoked. Export it again where BariStore signs with it.")
+            raise PortalError("这个 Apple ID 名下没有这张证书：它属于另一个 Apple ID，或者已被吊销。在 BariStore 用它签名的那台设备上重新导出。")
         state.write_private(state.path("signing-key.der"), crypto.rsa_to_der(key))
         return DevCert.listed(listed, cert_der, key).serial
 
@@ -320,7 +319,7 @@ class Portal:
         r = self.call("downloadTeamProvisioningProfile", team, {"appIdId": app.id})
         p = r.get("provisioningProfile") if isinstance(r.get("provisioningProfile"), dict) else {}
         if not isinstance(p.get("encodedProfile"), bytes):
-            raise PortalError("Apple sent no provisioning profile")
+            raise PortalError("Apple 没给描述文件")
         return bytes(p["encodedProfile"])
 
     def add_increased_memory(self, team, app):
@@ -347,5 +346,5 @@ class Portal:
         except http.HttpError as e:
             raise PortalError(str(e)) from e
         if not r.ok:
-            raise PortalError("Apple refused Increased Memory Limit (HTTP %d): %s" % (
+            raise PortalError("Apple 拒绝了「提高内存上限」（HTTP %d）：%s" % (
                 r.status, text[:200].decode("utf-8", "replace")))

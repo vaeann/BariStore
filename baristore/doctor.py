@@ -25,7 +25,7 @@ def reach(url):
         r.read()
         return "HTTP %d in %d ms" % (r.status, (time.monotonic() - started) * 1000)
     except Exception as e:
-        return "failed: %s" % e
+        return "失败：%s" % e
 
 
 def _versions():
@@ -44,39 +44,39 @@ def report(app, checks):
     out = ["BariStore %s %s" % (VERSION, "checks" if checks else "log")]
     add = lambda k, v: out.append("%-11s %s" % (k, v))
     add("a-Shell", "%s %s" % (os.environ.get("APPNAME", "no"), os.environ.get("APPVERSION", "")) if ashell.is_ashell()
-        else "no (%s)" % platform.system())
-    add("device", platform.machine())
+        else "否（%s）" % platform.system())
+    add("设备", platform.machine())
     add("Python", "%s; %s" % (sys.version.split()[0], _versions()))
-    add("home", state.home())
+    add("主目录", state.home())
     info = netinfo.discover()
     wifi = info.get("wifi") or {}
-    add("Wi-Fi", "%s on %s" % (wifi.get("addr"), wifi.get("iface")) if wifi else "not joined")
-    add("LocalDevVPN", "%s" % (info.get("vpn") or {}).get("addr", "no tunnel seen"))
+    add("Wi-Fi", "%s on %s" % (wifi.get("addr"), wifi.get("iface")) if wifi else "没连上")
+    add("LocalDevVPN", "%s" % (info.get("vpn") or {}).get("addr", "没看到隧道"))
     why = session.route()
-    add("connection", "Wi-Fi and LocalDevVPN" if why is None else why)
-    add("device port", "%s" % (session._saved_port() or "%d (none saved)" % session.PAIRING_PORT))
+    add("连接", "Wi-Fi and LocalDevVPN" if why is None else why)
+    add("设备端口", "%s" % (session._saved_port() or "%d（没保存）" % session.PAIRING_PORT))
     if checks and why is None:
         try:
-            add("pairing svc", "%s:%d" % session.endpoint())
+            add("配对服务", "%s:%d" % session.endpoint())
         except Exception as e:
-            add("pairing svc", str(e))
+            add("配对服务", str(e))
     record = flow.load_record()
     if record:
-        add("pairing", "yes, %s (%s), udid %s" % (record.peer.name, record.peer.model, short(record.peer.udid, 8)))
+        add("配对", "是，%s（%s），udid %s" % (record.peer.name, record.peer.model, short(record.peer.udid, 8)))
         if checks and why is None:
             try:
                 s = app.device()
-                add("tunnel", "ok, %d services, Developer Mode %s" % (len(s.services), services.developer_mode(s)))
+                add("隧道", "正常，%d 个服务，开发者模式 %s" % (len(s.services), services.developer_mode(s)))
                 add("iOS", s.properties.get("OSVersion", "?"))
             except Exception as e:
-                add("tunnel", "FAILED: %s" % e)
+                add("隧道", "FAILED: %s" % e)
     else:
-        add("pairing", "none yet")
+        add("配对", "还没有")
     account = gsa.Account.load()
     add("Apple ID", "%s (token fresh: %s)" % (short(account.email, 3), account.token_fresh()) if account
-        else "not signed in")
-    team = state.read_text("team").splitlines()
-    add("team", "%s%s" % (team[0] if team else "-", " (%s)" % team[2] if len(team) > 2 else ""))
+        else "没登录")
+    team = state.read_text("团队").splitlines()
+    add("团队", "%s%s" % (team[0] if team else "-", " (%s)" % team[2] if len(team) > 2 else ""))
     if checks:
         chosen = anisette.chosen()
         servers = [chosen] if chosen else anisette.SERVERS
@@ -85,12 +85,12 @@ def report(app, checks):
         # A made-up account through the first (or the chosen) server: tells
         # which client Apple takes from this network today.
         for claim in anisette.CLAIMS:
-            add("sign-in", "as %-12s %s" % (claim, gsa.probe(servers[0], claim)))
+            add("登录", "as %-12s %s" % (claim, gsa.probe(servers[0], claim)))
         add("github", reach("https://api.github.com/repos/SideStore/SideStore/releases?per_page=1"))
     entries = install.installed()
-    add("installed", "%d app(s)" % len(entries))
+    add("已装应用", "%d 个应用" % len(entries))
     for e in entries:
-        out.append("  %s %s (%d h left)" % (e.name, e.version, max(e.expires - int(time.time()), 0) // 3600))
-    out.append("--- last log lines ---")
+        out.append("  %s %s（剩 %d 小时）" % (e.name, e.version, max(e.expires - int(time.time()), 0) // 3600))
+    out.append("--- 最后几行日志 ---")
     out += state.read_text("baristore.log").splitlines()[-200:]
     return "\n".join(out)

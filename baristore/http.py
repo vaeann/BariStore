@@ -61,19 +61,19 @@ def cause(e):
     if isinstance(e, HttpError):
         return str(e)
     if isinstance(e, socket.gaierror):
-        return "DNS lookup failed (%s)" % (e.strerror or e)
+        return "DNS 查询失败（%s）" % (e.strerror or e)
     if isinstance(e, (socket.timeout, TimeoutError)):
-        return "it did not answer in time"
+        return "它没及时应答"
     if isinstance(e, ConnectionRefusedError):
-        return "connection refused"
+        return "连接被拒绝"
     if isinstance(e, ConnectionResetError):
-        return "connection reset"
+        return "连接被重置"
     if isinstance(e, ssl.SSLCertVerificationError):
-        return "TLS certificate not trusted (%s)" % e.verify_message
+        return "TLS 证书不受信任（%s）" % e.verify_message
     if isinstance(e, ssl.SSLError):
-        return "TLS failed (%s)" % (e.reason or e)
+        return "TLS 失败（%s）" % (e.reason or e)
     if isinstance(e, (http.client.RemoteDisconnected, http.client.IncompleteRead)):
-        return "the server closed the connection"
+        return "服务器关了连接"
     if isinstance(e, OSError) and e.strerror:
         return e.strerror
     return str(e) or type(e).__name__
@@ -144,7 +144,7 @@ class Response:
                 data = self.raw.read1(size) if hasattr(self.raw, "read1") else self.raw.read(size)
             except Exception as e:
                 self.close(False)
-                raise HttpError("the answer broke off: %s" % cause(e), isinstance(e, socket.timeout)) from e
+                raise HttpError("应答中断了：%s" % cause(e), isinstance(e, socket.timeout)) from e
             if not data:
                 self._done = True
                 tail = self._inflate.flush() if self._inflate is not None else b""
@@ -172,7 +172,7 @@ class Response:
         try:
             return _json.loads(self.read() or b"null")
         except ValueError as e:
-            raise HttpError("the answer is not JSON (%s)" % e) from e
+            raise HttpError("应答不是 JSON（%s）" % e) from e
 
     def close(self, keep=False):
         if self._conn is not None:
@@ -260,7 +260,7 @@ class Client:
         for _ in range(redirects + 1):
             u = urllib.parse.urlsplit(url)
             if u.scheme not in ("http", "https") or not u.hostname:
-                raise HttpError("not a web address: %s" % url[:80])
+                raise HttpError("不是网址：%s" % url[:80])
             port = u.port or (443 if u.scheme == "https" else 80)
             key = (u.scheme, u.hostname, port)
             target = (u.path or "/") + ("?" + u.query if u.query else "")
@@ -273,7 +273,7 @@ class Client:
                 url = location
                 continue
             return resp
-        raise HttpError("too many redirects")
+        raise HttpError("重定向太多次")
 
     def _send(self, key, method, target, headers, body, timeout, url):
         for attempt in range(2):
@@ -295,7 +295,7 @@ class Client:
                 conn.close()
                 raise HttpError(cause(e), isinstance(e, (socket.timeout, TimeoutError))) from e
             return Response(raw, conn, url, self._release_to(key))
-        raise HttpError("no answer")
+        raise HttpError("没应答")
 
     def get(self, url, **kw):
         return self.request("GET", url, **kw)
@@ -324,7 +324,7 @@ class WebSocket:
         while len(self.buf) < n:
             data = self.sock.recv(65536)
             if not data:
-                raise HttpError("the WebSocket closed")
+                raise HttpError("WebSocket 关了")
             self.buf += data
         out = bytes(self.buf[:n])
         del self.buf[:n]
@@ -378,7 +378,7 @@ class WebSocket:
                         return message.decode("utf-8", "replace")
                     message, kind = bytearray(), None
         except (socket.timeout, TimeoutError) as e:
-            raise HttpError("the WebSocket did not answer in time", True) from e
+            raise HttpError("WebSocket 没及时应答", True) from e
         except OSError as e:
             raise HttpError(cause(e)) from e
 
@@ -406,10 +406,10 @@ def websocket(url, timeout=30.0):
             while b"\r\n\r\n" not in reply:
                 data = raw.recv(4096)
                 if not data:
-                    raise HttpError("the proxy closed the connection")
+                    raise HttpError("代理关了连接")
                 reply += data
             if b" 200" not in reply.split(b"\r\n", 1)[0]:
-                raise HttpError("the proxy refused: %s" % reply.split(b"\r\n", 1)[0].decode("latin-1"))
+                raise HttpError("代理拒绝了：%s" % reply.split(b"\r\n", 1)[0].decode("latin-1"))
         else:
             raw = socket.create_connection((u.hostname, port), timeout=timeout)
         sock = tls_context().wrap_socket(raw, server_hostname=u.hostname) if secure else raw
@@ -422,7 +422,7 @@ def websocket(url, timeout=30.0):
         while b"\r\n\r\n" not in head:
             data = sock.recv(4096)
             if not data:
-                raise HttpError("the server closed the WebSocket before answering")
+                raise HttpError("服务器在应答前关了 WebSocket")
             head += data
     except HttpError:
         raise
@@ -432,5 +432,5 @@ def websocket(url, timeout=30.0):
     status = head.split(b"\r\n", 1)[0]
     if b" 101" not in status:
         sock.close()
-        raise HttpError("no WebSocket: %s" % status.decode("latin-1"))
+        raise HttpError("没有 WebSocket：%s" % status.decode("latin-1"))
     return WebSocket(sock, head[end:])
